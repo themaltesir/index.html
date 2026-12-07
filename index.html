@@ -247,7 +247,7 @@ details.howto summary::after{font-size:16px}
 <div class="toast" id="toast"></div>
 <nav id="nav"></nav>
 <script>
-const VERSION='7.0';
+const VERSION='7.1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* ============ STORAGE / PROFILE ============ */
 const S={
@@ -273,7 +273,7 @@ function memo(k,fn){if(!(k in MEMO))MEMO[k]=fn();return MEMO[k]}
 
 /* ============ SETTINGS ============ */
 const CFG_DEF={wt:86,wtHer:64,ht:180,htHer:165,age:43,ageHer:43,mode:'recomp',modeHer:'recomp',start:'',wake:'07:30',variety:'med',ssMode:'pair',
- dbStep:2,mcStep:2.5,timerSound:'on',cardioGoal:200,cardioGoalHer:150,hrCap:'',hrCapHer:'',warm:'5 min uphill walk — 15% incline at 4 km/h',warmHer:'5 min uphill walk — 15% incline at 4 km/h'};
+ dbStep:2,mcStep:2.5,dbMax:40,knee:'off',kneeHer:'on',weakLeg:'',weakLegHer:'R',kadj:0,kadjHer:0,kadjD:'',kadjDHer:'',timerSound:'on',cardioGoal:200,cardioGoalHer:150,hrCap:'',hrCapHer:'',warm:'5 min uphill walk — 15% incline at 4 km/h',warmHer:'5 min uphill walk — 15% incline at 4 km/h'};
 function cfg(){return Object.assign({},CFG_DEF,S.get('cfg',{}))}
 function ensureStart(){
  const c=cfg();if(c.start)return;
@@ -500,7 +500,10 @@ const EXM={};
  parts.forEach((pt,j)=>{const m=Array.isArray(w.m)?(w.m[j]||{}):(w.m||{});if(!EXM[pt])EXM[pt]=m});
 });(w.alt||[]).forEach((a,j)=>a.forEach(pt=>{if(!EXM[pt])EXM[pt]=w.m[j]||{}}))})));
 /* the first slot an exercise appears in sets its muscles; these few differ from that slot's default */
-Object.assign(EXM,{'Barbell Hip Thrust':{Glutes:1,Hamstrings:.5},'Cable Pull-Through':{Glutes:1,Hamstrings:.5}});
+Object.assign(EXM,{'Barbell Hip Thrust':{Glutes:1,Hamstrings:.5},'Cable Pull-Through':{Glutes:1,Hamstrings:.5},
+ 'Box Squat (to bench)':{Quads:1,Glutes:.5},'Goblet Box Squat':{Quads:1,Glutes:.5},'Spanish Squat (sec)':{Quads:1},'Wall Sit (sec)':{Quads:1},'Glute Bridge':{Glutes:1,Hamstrings:.5}});
+/* knee-friendly stand-ins share their slot's history (first attempts scale from the lift they replace) */
+[['Box Squat (to bench)','Barbell or Smith Squat'],['Box Squat (to bench)','Smith Squat'],['Goblet Box Squat','Goblet Squat'],['Reverse Lunge','Bulgarian Split Squat'],['Reverse Lunge','Walking Lunge']].forEach(([a,b])=>{(MATES[a]=MATES[a]||new Set()).add(b);(MATES[b]=MATES[b]||new Set()).add(a)});
 
 /* ============ EQUIPMENT LIBRARY — how each lift is loaded + a starting-strength estimate ============
    eq: bb barbell/plate-loaded (total kg) · db dumbbell (kg per hand) · one = one dumbbell held in both hands ·
@@ -536,7 +539,7 @@ const EQ={
  'Hip Abduction Machine':['mc',.65],'Cable Hip Abduction':['mc',.08],'Banded Side Steps':['bw'],'Push-up':['bw'],'Chest-Supported DB Row':['db',.3],
  'Assisted Sissy Squat':['bw'],'Curtsy Lunge':['db',.15],'Single-Leg Press':['bb',.9],'DB Rear-Delt Raise':['db',.09],
  'Cable Kickback':['mc',.12],'Glute Kickback Machine':['mc',.35],'Banded Glute Bridge':['bw'],
- 'DB Goblet Squat':['one',.4],'Push-up (elevate feet if easy)':['bw'],'Pike Push-up':['bw'],'Band Pulldown':['bw'],'DB Walking Lunge':['db',.22]};
+ 'DB Goblet Squat':['one',.4],'Box Squat (to bench)':['bb',.95],'Goblet Box Squat':['one',.35],'Spanish Squat (sec)':['t'],'Wall Sit (sec)':['t'],'Glute Bridge':['bw'],'Push-up (elevate feet if easy)':['bw'],'Pike Push-up':['bw'],'Band Pulldown':['bw'],'DB Walking Lunge':['db',.22]};
 /* What to grab for power drills */
 const PWRTIP={'Kettlebell Swing':['Kettlebell 20–24 kg · 8–10 swings','Kettlebell 12–16 kg · 8–10 swings'],'Box Jump (step down)':['Box 50–60 cm','Box 40–50 cm'],
  'Broad Jump':['Jump far, land soft, walk back','Jump far, land soft, walk back'],'Pogo Hops':['10 quick, bouncy hops','10 quick, bouncy hops'],
@@ -578,6 +581,56 @@ function hrZones(pfx){
  const band=(a,b)=>{let lo=Math.round(a*max),hi=Math.round(b*max);if(cap>0&&hi>cap){hi=cap;lo=Math.min(lo,cap-10)}return[lo,hi]};
  /* hard = strong but controlled (80–90% of max) — the built-in intervals; z4 = the optional 4×4 */
  return{max,cap,z2:band(.65,.75),hard:band(.8,.9),z4:band(.85,.95)};
+}
+/* ============ KNEES + LEFT/RIGHT BALANCE (v7.1) ============
+   Knee care (More → Settings, on for Clare by default): a 🦵 "knee sore" tap on Today turns the session knee-friendly —
+   no jumps or deep knee bends (lunges, split squats, sissy squats, deep squats swap for reverse lunges, box squats,
+   leg press, bridges or isometric holds), knee-heavy lifts −10%, a pain rule of 3/10 that settles by next morning.
+   Hip and thigh strengthening is the best-supported treatment for recurring front-of-knee pain (Willy 2019 guideline);
+   reverse lunges load the knee less than forward or walking lunges; isometric holds often ease knee pain for a while.
+   Weaker leg: single-leg work starts on the weaker leg, the stronger leg matches its reps (never more), and the weaker
+   leg gets one extra set. A 2-minute leg balance check every 4 weeks; once the gap is under 10% the extra set stops. */
+function kneeCare(pfx){const c=cfg();return((pfx??P())==='her_'?c.kneeHer:c.knee)==='on'}
+function kneeSore(pfx){pfx=pfx??P();if(!kneeCare(pfx))return false;const r=S.get(pfx+'ready',null);return !!(r&&r.d===todayKey()&&r.k===1)}
+function toggleKnee(){let r=S.get(P()+'ready',null);if(!r||r.d!==todayKey())r={d:todayKey()};r.k=r.k===1?0:1;S.set(P()+'ready',r);MEMO={};render();toast(r.k?'🦵 Knee-friendly session today':'Normal session')}
+/* knee-heavy picks → knee-friendly stand-ins (first one free in the session wins) */
+const KNEE_SUB={
+ 'Bulgarian Split Squat':['Reverse Lunge','Glute Bridge'],'Walking Lunge':['Reverse Lunge','Glute Bridge'],'Deficit Reverse Lunge':['Reverse Lunge','Glute Bridge'],
+ 'Curtsy Lunge':['Reverse Lunge','Cable Pull-Through','Glute Bridge'],'Smith Reverse Lunge':['Reverse Lunge','Glute Bridge'],'DB Walking Lunge':['Reverse Lunge','Glute Bridge'],
+ 'Sissy Squat':['Spanish Squat (sec)','Wall Sit (sec)'],'Assisted Sissy Squat':['Spanish Squat (sec)','Wall Sit (sec)'],'Reverse Nordic':['Spanish Squat (sec)','Wall Sit (sec)'],
+ 'Front Squat':['Box Squat (to bench)','Leg Press'],'Barbell or Smith Squat':['Box Squat (to bench)','Leg Press'],'Hack Squat':['Leg Press','Box Squat (to bench)'],'Smith Squat':['Leg Press','Box Squat (to bench)'],
+ 'Goblet Squat':['Goblet Box Squat','Leg Press'],'DB Goblet Squat':['Goblet Box Squat','Leg Press'],'Step-Up':['Reverse Lunge','Glute Bridge'],
+ 'Lateral Bound':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Skater Hops':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],
+ 'Broad Jump':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Pogo Hops':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],
+ 'Lateral shuffle — 20s':['Bike — 20 s fast / 40 s easy'],'Carioca — 20 m':['Bike — 20 s fast / 40 s easy'],'Step-over drill on a bench — 20s':['Bike — 20 s fast / 40 s easy'],
+ 'Treadmill incline sprints — 15s / 45s':['Bike sprints — 10s all-out / 50s easy'],'Stair climber — 20 min':['Zone 2 — 30 min','Incline treadmill — 25 min']};
+const KNEE_CUE='Knee: discomfort up to 3/10 that has settled by the next morning is fine (pain-monitoring rule, Silbernagel 2007). Sharper pain, or swelling → 🔀 swap it, or tap 🦵 Knee sore on Today.';
+/* knee-dominant = the quads do the work (squats, lunges, leg press, extensions) */
+function kneeHeavy(name){const m=EXM[name]||{};return(m.Quads||0)>=.5}
+function kneeLoadF(name,pfx){return kneeSore(pfx)&&kneeHeavy(name)?.9:1}
+function kneePrep(prep,pfx){
+ if(!kneeSore(pfx))return prep;
+ return prep.replace(/(2×5 )?(squat jumps|pogo hops)[^·]*?(, (landing softly|soft landings)[^·]*)?(?=$| ·)/g,'2×30 s wall sit (no jumps today)').replace(/10 (bodyweight )?squats/,'10 box squats to a bench').replace(/2×20 m skips · /,'');
+}
+const UNI=new Set(['Bulgarian Split Squat','Walking Lunge','Reverse Lunge','Deficit Reverse Lunge','Curtsy Lunge','Step-Up','Single-Leg Press','Single-Leg DB RDL','B-Stance Hip Thrust','Smith Reverse Lunge','DB Walking Lunge','Cable Kickback','Cable Hip Abduction','Glute Kickback Machine']);
+const SIDE={L:'left',R:'right'};
+function legTests(pfx){const b=benchAll(pfx),L=b.legL||[],R=b.legR||[];return L.filter(x=>R.some(y=>y.d===x.d)).map(x=>({d:x.d,L:x.v,R:R.find(y=>y.d===x.d).v})).sort((a,b)=>a.d<b.d?1:-1)}
+function legGap(t){const hi=Math.max(t.L,t.R);return hi>0?Math.round(100*Math.abs(t.L-t.R)/hi):0}
+/* the weaker leg: the latest balance check decides once there is one, otherwise the setting */
+function weakLeg(pfx){
+ pfx=pfx??P();const c=cfg(),set=(pfx==='her_'?c.weakLegHer:c.weakLeg)||'';
+ if(!set)return '';const t=legTests(pfx)[0];
+ if(!t||daysAgo(t.d)>120)return set;
+ return legGap(t)<10?'':(t.L<t.R?'L':'R');
+}
+function saveLeg(side,v){saveBench('leg'+side,v);render()}
+function legCard(){
+ const pfx=P(),c=cfg(),set=(pfx==='her_'?c.weakLegHer:c.weakLeg)||'';if(!set)return '';
+ const ts=legTests(pfx),t=ts[0],b=benchAll(pfx),tk=todayKey(),tv=k=>((b[k]||[]).find(x=>x.d===tk)||{}).v??'',w=weakLeg(pfx);
+ const st=t?(legGap(t)<10?`<b style="color:var(--grn)">Balanced ✓</b> — gap ${legGap(t)}%, the extra set is off.`:`Gap <b>${legGap(t)}%</b>, ${SIDE[t.L<t.R?'L':'R']} leg weaker${ts[1]?` (was ${legGap(ts[1])}%)`:''}. Extra set on the ${SIDE[w]} leg until it’s under 10%.`):`Not tested yet. Until then: ${SIDE[set]} leg first, the other leg matches its reps, plus one extra set on the ${SIDE[set]}.`;
+ return `<div class="card"><h2>🦵 Leg balance — ${WHO()}</h2><p class="small">${st}${t?` <span class="dim">· ${fmtD(t.d)}</span>`:''}</p>
+  <div class="grid2"><div><label>Left leg reps</label><input type="number" inputmode="numeric" value="${tv('legL')}" onchange="saveLeg('L',this.value)"></div><div><label>Right leg reps</label><input type="number" inputmode="numeric" value="${tv('legR')}" onchange="saveLeg('R',this.value)"></div></div>
+  <details class="howto"><summary class="small dim">How to test (every 4 weeks)</summary><p class="small">Single-leg leg press, the same light weight for both legs (about 25 reps’ worth), weaker leg first, stop 1 rep before form slips. Knee sore? Use single-leg glute bridges instead, same test.</p></details></div>`;
 }
 /* ============ SCHEDULER — smart queue: the session you've gone longest without comes first ============ */
 function hist(){return S.get(P()+'hist',[])}
@@ -722,15 +775,32 @@ function unitLbl(eq){return eq==='db'||eq==='t'?'kg/hand':eq==='one'?'kg (1 DB)'
 function unitFor(name){const e=eqOf(name);return e.eq==='t'&&!e.r?'+kg':unitLbl(e.eq)}
 function sexF(name,pfx){return(pfx??P())==='her_'?({upper:.55,lower:.72,glute:.85,core:.6})[regionOf(name)]:1}
 function tableE1(name,pfx){return(eqOf(name).r||0)*myWt(pfx)*sexF(name,pfx)}
+/* ============ REALISTIC LIMITS ============
+   CEIL: the estimated max never runs past 1.5× the size-based estimate (a strong, trained 40-something) unless you
+   actually lift more. HOLD: dumbbells you carry through a leg exercise are limited by grip and balance, not the legs —
+   past ~45% of bodyweight per hand (men) / ~30% (women) the barbell or Smith version is the better tool.
+   dbMax: the heaviest dumbbell at your gym (More → Settings). */
+const CEIL=1.5;
+const HOLD=new Set(['DB RDL','Single-Leg DB RDL','Bulgarian Split Squat','Walking Lunge','Reverse Lunge','Deficit Reverse Lunge','Curtsy Lunge','Step-Up','DB Walking Lunge','Goblet Squat','DB Goblet Squat','Goblet Box Squat','Farmer’s Carry (sec)','Suitcase Carry (sec/side)','Overhead Carry (sec)']);
+function ceilE1(name,pfx){const t=tableE1(name,pfx);return t>0?t*CEIL:Infinity}
+function wCap(name,pfx){
+ const e=eqOf(name).eq,her=(pfx??P())==='her_';let c=Infinity;
+ if(e==='db'||e==='one'||e==='t')c=Math.max(4,+cfg().dbMax||40);
+ if(HOLD.has(name))c=Math.min(c,myWt(pfx)*(her?.3:.45)*(e==='one'?1.15:1)*(/Overhead/.test(name)?.4:1));
+ return c;
+}
 function recE1(rec){
  if(!rec||!rec.sets)return null;const rir=(rec.m&&rec.m.rir!=null)?rec.m.rir:2,tr=(rec.m&&rec.m.tr)||0;
- const v=rec.sets.filter(s=>s&&parseFloat(s.w)>0&&(parseFloat(s.r)>0||tr>0)).map(s=>e1Of(parseFloat(s.w),parseFloat(s.r)>0?parseFloat(s.r):tr,rir)).sort((a,b)=>a-b);
+ /* reps above or below the target came out of the reserve: 12 reps when 10 were asked (2 in reserve) ≈ close to the limit,
+    not 12 + 2. Counting both made the max snowball (v7.0: a 24 kg dumbbell RDL climbed to 50+ kg per hand). */
+ const rr=r=>tr>0?Math.max(0,rir-Math.abs(r-tr)):rir;
+ const v=rec.sets.filter(s=>s&&parseFloat(s.w)>0&&(parseFloat(s.r)>0||tr>0)).map(s=>{const r=parseFloat(s.r)>0?parseFloat(s.r):tr;return e1Of(parseFloat(s.w),r,rr(r))}).sort((a,b)=>a-b);
  return v.length?v[Math.floor((v.length-1)/2)]:null;
 }
 function hitTarget(rec){
  const m=rec&&rec.m;if(!m||!m.tr)return false;
- const L=rec.sets.filter(s=>s&&parseFloat(s.r)>0);
- return L.length>=Math.max(1,(m.sets||3)-1)&&L.every(s=>parseFloat(s.r)>=m.tr);
+ const L=(m.uni?rec.sets.slice(0,Math.max(1,(m.sets||3)-1)):rec.sets).filter(s=>s&&parseFloat(s.r)>0),n=(m.sets||3)-(m.uni?1:0); /* the weaker leg's extra set never blocks progress */
+ return L.length>=Math.max(1,n-1)&&L.every(s=>parseFloat(s.r)>=m.tr);
 }
 function strengthFactor(pfx,region){
  return memo('sf|'+pfx+'|'+region,()=>{
@@ -745,20 +815,21 @@ function e1Now(name,pfx){
   const rec=lastRecord(name,pfx),me0=recE1(rec);
   if(me0){
    const m=rec.m||{},lf=(m.lf>0&&m.lf<1)?m.lf:1,me=me0/lf; /* a lighter readiness day isn't a weaker max */
-   const hit=hitTarget(rec),base=(m.v>=2&&m.e1)||me;let e; /* stamps from the old straight-line formula (no v) are ignored — the measured sets are the truth */
+   const hit=hitTarget(rec),base=(m.v>=2&&m.e1)||me,eq=eqOf(name).eq,fw=HOLD.has(name),ce=fw?ceilE1(name,pfx):Infinity;let e; /* machine stacks differ too much between gyms for a ceiling: dumbbells only */ /* stamps from the old straight-line formula (no v) are ignored — the measured sets are the truth */
+   const up=x=>lf<1?x:x*(x<ce*.8?1.025:1.01); /* +2.5% a session, +1% once close to a realistic ceiling */
    if(!m.e1)e=me; /* older logs without a stamped prescription */
-   else if(m.src&&m.src!=='log')e=hit?Math.max(me,base)*(lf<1?1:1.025):me; /* calibrating a first-time estimate: free to move up, never down if you hit the targets */
-   else{e=Math.min(base*1.05,Math.max(base*.92,hit?Math.max(me,base)*(lf<1?1:1.025):me)); /* max(me,base): rounding can't freeze light lifts */
-    if(hit&&me>e)e=me} /* lifted more than planned and hit every target → that's your new max, no clamp */
+   else if(m.src&&m.src!=='log')e=hit?up(Math.max(me,base)):me; /* calibrating a first-time estimate: free to move up, never down if you hit the targets */
+   else{e=Math.min(base*1.05,Math.max(base*.92,hit?up(Math.max(me,base)):me)); /* max(me,base): rounding can't freeze light lifts */
+    if(hit&&me>e)e=Math.min(me,base*1.1)} /* lifted more than planned and hit every target → up to +10% at once */
    /* time away is measured from your last session, not from this lift — A/B lifts only come round every ~2 weeks */
    const lr=lastRot(pfx),away=lr?daysAgo(lr.d):0,lgap=daysAgo(rec.d);
    const gf=(away>=42?.85:away>=21?.9:away>=10?.95:1)*(lgap>=56?.95:1);
    return{e1:e*gf,src:'log',rec,hit,gap:away,lgap,me}}
   /* 1st choice: a sister exercise from the same slot that you have logged (same movement, different machine) */
   const mates=[...(MATES[name]||[])].map(n=>({n,rec:lastRecord(n,pfx)})).filter(x=>x.rec&&recE1(x.rec)&&tableE1(x.n,pfx)>0&&['bb','db','one','mc'].includes(eqOf(x.n).eq)).sort((a,b)=>a.rec.d<b.rec.d?1:-1);
-  if(mates.length){const m=mates[0],f=Math.min(1.6,Math.max(.45,recE1(m.rec)/tableE1(m.n,pfx)));return{e1:tableE1(name,pfx)*f*.95,src:'pool',from:m.n,fromRec:m.rec}}
+  if(mates.length){const m=mates[0],f=Math.min(CEIL,Math.max(.45,recE1(m.rec)/tableE1(m.n,pfx)));return{e1:tableE1(name,pfx)*f*.95,src:'pool',from:m.n,fromRec:m.rec}}
   const sf=strengthFactor(pfx,regionOf(name));
-  return{e1:tableE1(name,pfx)*(sf?sf*.92:.85),src:sf?'transfer':'table'}; /* first attempts err light — easy to step up */
+  return{e1:tableE1(name,pfx)*(sf?Math.min(CEIL,sf)*.92:.85),src:sf?'transfer':'table'}; /* first attempts err light — easy to step up */
  });
 }
 function zoneOf(t,dt,name){
@@ -777,10 +848,20 @@ function planFor(sess,pfx){
   if(gap>=10&&t==='S'){t='B';notes.push('First session back after '+gap+' days — a Build day, not Strength.')}
   if(rd.st==='r'){t='P';setAdj=-1;loadF=.9;notes.push('Recovery day (from your check-in): light weights, 1 set fewer — or swap it for a walk.')}
   else if(rd.st==='a'){if(t==='S')t='B';setAdj=-1;loadF=.95;notes.push('Lighter today (from your check-in): weights −5%, 1 set fewer.')}
+  if(kneeSore(pfx)&&sess.lower)notes.push('🦵 Knee-friendly today: no jumps or deep knee bends, knee-heavy lifts −10%. Stop any exercise that goes past 3/10 pain.');
   return{t,base,setAdj,loadF,rirAdj,notes,rd};
  });
 }
+/* adds the weaker-leg extra set and the stretch half-reps cue on top of the base prescription */
 function presc(name,slot,sess,pfx,plan){
+ pfx=pfx??P();const p=presc0(name,slot,sess,pfx,plan);
+ const w=UNI.has(name)?weakLeg(pfx):'';
+ if(w&&['load','bw','t'].includes(p.kind)){p.sets++;p.uni=w;if(p.stamp){p.stamp.sets=p.sets;p.stamp.uni=1}}
+ /* lengthened partials: a few half reps in the stretched position after the last full rep — at least as good for growth as full reps alone (Wolf 2023) */
+ if(p.kind==='load'&&p.dt==='P'&&(slot.t==='iso'||(slot.t==='ss'&&!slot.z))&&['mc','db'].includes(p.eq)&&!HOLD.has(name))p.part=true;
+ return p;
+}
+function presc0(name,slot,sess,pfx,plan){
  pfx=pfx??P();plan=plan||planFor(sess,pfx);
  const z=zoneOf(slot.z||slot.t,plan.t,name),ei=eqOf(name),step=stepFor(name); /* slot.z: a pair of big lifts uses the accessory reps and rests */
  const sets=Math.max(1,slot.t==='drill'?(slot.n||1):slot.t==='cond'?1:Math.min(slot.cap||9,z.sets)+plan.setAdj);
@@ -808,15 +889,28 @@ function presc(name,slot,sess,pfx,plan){
  }
  if(ei.eq==='t'){
   const carry=!!ei.r;
-  if(!reps.length){const w0=carry?rTo(ei.r*myWt(pfx)*sexF(name,pfx),step):'';return Object.assign(out,{kind:'t',w:w0,tr:z.lo,first:true,why:carry?'Carry: '+w0+' kg per hand for the time shown, standing tall.':'Hold the time shown in perfect position.'})}
+  if(!reps.length){const w0=carry?Math.min(rTo(ei.r*myWt(pfx)*sexF(name,pfx),step),Math.floor(wCap(name,pfx)/step)*step):'';return Object.assign(out,{kind:'t',w:w0,tr:z.lo,first:true,why:carry?'Carry: '+w0+' kg per hand for the time shown, standing tall.':'Hold the time shown in perfect position.'})}
   const best=Math.max(...reps),top=reps.every(x=>x>=z.hi);
-  return Object.assign(out,{kind:'t',w:carry?(top?maxW+step:maxW):'',tr:top?z.lo:Math.min(z.hi,best+5),
+  const cw=carry?Math.min(top?maxW+step:maxW,Math.max(maxW,Math.floor(wCap(name,pfx)/step)*step)):'';
+  return Object.assign(out,{kind:'t',w:cw,tr:top?z.lo:Math.min(z.hi,best+5),
    why:top?(carry?'Top of the range → '+step+' kg heavier and back to '+z.lo+' s.':'Top of the range → harder version (lift the top leg or lengthen the lever).'):'Add 5 seconds to your best ('+best+' s).'});
  }
  const E=e1Now(name,pfx),first=E.src!=='log';
  const rr=first?Math.max(rir??2,3):(rir??2);
- const ov=twGet(name,pfx),w=ov!=null?ov:rTo(wFor(E.e1*plan.loadF,z.hi,rr),step);
- return Object.assign(out,{kind:'load',w,tr:z.hi,first,E,rir:rr,adj:ov!=null,stamp:{v:2,e1:Math.round(E.e1*10)/10,tr:z.hi,rir:rr,sets,dt:plan.t,lo:z.lo,hi:z.hi,src:E.src,lf:plan.loadF}});
+ const ov=twGet(name,pfx),cap=wCap(name,pfx),capW=Math.max(step,Math.floor(cap/step)*step),kf=kneeLoadF(name,pfx);
+ let w=ov!=null?ov:rTo(wFor(E.e1*plan.loadF*kf,z.hi,rr),step),capped=false;
+ let tr=z.hi;
+ /* dumbbells: the weight stops at a realistic ceiling (1.5× the size estimate), the hand limit for held weights, and the
+    gym's heaviest dumbbell. From there the reps carry the progress: as your estimated max rises, so does the rep target. */
+ const fw=HOLD.has(name);
+ let top=fw?Math.min(capW,Math.max(step,Math.floor(wFor(ceilE1(name,pfx)*plan.loadF*kf,z.hi,rr)/step)*step)):capW;
+ if(!fw&&rec&&hitTarget(rec)&&maxW>top)top=Math.min(maxW,Math.max(4,+cfg().dbMax||40)); /* never below a weight you really lifted for every rep (held dumbbells keep their grip limit: past it, swap to the bar) */
+ if(ov==null&&w>=top&&top<Infinity){w=top;capped=true;
+  const done=rec?rec.sets.filter(s=>s&&Math.abs(parseFloat(s.w)-w)<step/2&&parseFloat(s.r)>0).map(s=>+s.r):[],lim=done.length?Math.max(...done)+2:z.hi; /* never more than 2 reps past what you did at this weight */
+  let r=z.hi;while(r<Math.min(z.hi+5,lim)&&E.e1*plan.loadF*kf*PCT[effR(r+1,rr)]>=w)r++;tr=r}
+ /* at the cap the weight stops; the stamp keeps the real estimate so reps and tempo carry the progress */
+ const e1s=E.e1;
+ return Object.assign(out,{kind:'load',w,tr,first,E,rir:rr,adj:ov!=null,capped,knee:kf<1,stamp:{v:2,e1:Math.round(e1s*10)/10,tr,rir:rr,sets,dt:plan.t,lo:z.lo,hi:z.hi,src:E.src,lf:plan.loadF*kf}});
 }
 /* Per-set targets: set 1 = the prescription; later sets follow what you actually did */
 function rowTargets(p,cur){
@@ -883,6 +977,7 @@ function prescCtx(p,pfx){
  const last=`Last: ${kg(lw)} × ${lr}`;
  const ldt=(rec.m&&rec.m.dt)||null,rs=L.map(s=>parseFloat(s.r)).filter(r=>r>0),ltr=ltr0||(rs.length?Math.round(rs.reduce((a,b)=>a+b,0)/rs.length):null);
  if(p.adj)return `${last} · <em>adjusted by you</em>`;
+ if(p.capped)return `${last} · <em>top weight for this lift — beat the reps</em>`;
  const day=ldt&&ldt!==p.dt?DAYTYPE[p.dt].n.replace(' day','')+' day → ':'';
  if(ltr&&p.tr>ltr+1)return `${last} · <em>${day}lighter, more reps today</em>`;
  if(ltr&&p.tr<ltr-1)return `${last} · <em>${day}heavier, fewer reps today</em>`;
@@ -897,7 +992,8 @@ function whyWeight(p,pfx){
  else if(E.src==='pool')s='First time on this variation — scaled from your '+E.from+' logs (same movement). Set 1 calibrates.';
  else if(E.src==='transfer')s='First time on this lift — estimated from your other '+regionOf(p.name)+'-body lifts. Set 1 calibrates.';
  else s='First time — a cautious starting estimate for your size. Set 1 calibrates: if it’s easy, the next sets go up.';
- return s+' '+DAYTYPE[p.dt].n+': '+p.tr+' reps with '+p.rir+' in reserve ≈ '+pct+'% of your max → '+kg(p.w)+' kg.';
+ if(p.capped)return s+' '+(HOLD.has(p.name)?'Holding dumbbells this heavy, your grip and balance give out before your legs do, so the weight stops at '+kg(p.w)+' kg per hand. Progress with reps, a 3-second lowering, or a pause at the bottom. To go heavier, 🔀 swap to the barbell or Smith version.':'That is the top of what this lift should need ('+kg(p.w)+' kg). Progress with reps and a 3-second lowering, or 🔀 swap to a heavier version.');
+ return s+' '+DAYTYPE[p.dt].n+': '+p.tr+' reps with '+p.rir+' in reserve ≈ '+pct+'% of your max → '+kg(p.w)+' kg'+(p.knee?' (−10% for the knee today)':'')+'.';
 }
 function platesTxt(name,w){
  if(!/^(Barbell|Romanian Deadlift|Front Squat|EZ-Bar)/.test(name)||/Smith/.test(name))return '';
@@ -920,6 +1016,7 @@ function saveSet(name,si,field,val,pfx,sid){
   o={d:tk,sets:[],prev:o.sets.some(lg)?{d:o.d,sets:o.sets,m:o.m||null}:o.prev};
  }
  if(!o.m&&PRESC[pfx+name])o.m=PRESC[pfx+name];
+ if(field==='w'&&eqOf(name).eq==='db'&&parseFloat(val)>Math.max(4,+cfg().dbMax||40)*1.2&&String(val).length>=2)toast('Dumbbells: weight per hand — e.g. 24, not 48');
  o.n=name;o.sets[si]=o.sets[si]||{};o.sets[si][field]=val;if(field==='w'||field==='r')delete o.sets[si]['af'+field];S.set(key,o);
  if(['bb','db','one','mc'].includes(eqOf(name).eq)){ /* personal record follows today's sets, so typos and corrections can't stick */
   const pk='pr_'+pfx+slug(name),pr0=S.get(pk,null),pr=normPR(pr0);if(pr&&pr!==pr0)S.set(pk,pr);const prior=pr?(pr.d!==tk?pr:(pr.base||null)):null;let best=null;
@@ -1018,9 +1115,14 @@ const jsq=s=>String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 /* ============ NUTRITION ============ */
 const MODES={build:{d:-150,n:'Lean build'},recomp:{d:350,n:'Recomp'},cut:{d:500,n:'Cut'},hard:{d:650,n:'Hard cut'}};
 function myMode(){const c=cfg(),m=prof==='her'?(c.modeHer||'recomp'):(c.mode||'recomp');return MODES[m]?m:'recomp'}
+/* Calorie tweak from the progress check (one tap, ±150 kcal a step, −450…+300): the estimate of maintenance is only
+   an estimate — the weight and waist trend show what your body actually burns. */
+function kAdj(){return Math.max(-450,Math.min(300,+(prof==='her'?cfg().kadjHer:cfg().kadj)||0))}
+function kAdjDate(){return(prof==='her'?cfg().kadjDHer:cfg().kadjD)||''}
+function applyKadj(d){const c=cfg(),her=prof==='her';c[her?'kadjHer':'kadj']=Math.max(-450,Math.min(300,kAdj()+d));c[her?'kadjDHer':'kadjD']=d?todayKey():'';if(!d)c[her?'kadjHer':'kadj']=0;S.set('cfg',c);MEMO={};render();toast(d?'Daily target '+(d>0?'+':'−')+Math.abs(d)+' kcal from today':'Calorie tweak reset')}
 function targets(dayType){
  const wt=myWt(),mult=prof==='her'?29:30.8,pmult=prof==='her'?1.8:2.1;
- const maint=Math.round(wt*mult),def=Math.round(MODES[myMode()].d*(prof==='her'?0.75:1));
+ const maint=Math.round(wt*mult),def=Math.round(MODES[myMode()].d*(prof==='her'?0.75:1))-kAdj();
  let kcal,fat;
  if(dayType==='drink'){kcal=maint-def-450;fat=Math.round(wt*0.6)}
  else if(dayType==='rest'){kcal=maint-def-150;fat=Math.round(wt*0.75)}
@@ -1264,7 +1366,7 @@ const EDGE=`
 <p class="small">Yearly: testosterone (total/free, timed) · oestradiol · haematocrit · PSA · GGT/ALT · lipids · HbA1c · ferritin · D · TSH · hs-CRP.</p></details>`;
 /* ============ COACH — proactive nudges, most important first ============ */
 function benchAll(pfx){return S.get((pfx??P())+'bench',{})}
-function benchLast(pfx){let d=null;Object.values(benchAll(pfx)).forEach(a=>a.forEach(x=>{if(!d||x.d>d)d=x.d}));return d}
+function benchLast(pfx){let d=null;const b=benchAll(pfx);BENCH.forEach(t=>(b[t.k]||[]).forEach(x=>{if(!d||x.d>d)d=x.d}));return d}
 function coachItems(){
  return memo('coach|'+P(),()=>{
   const pfx=P(),tk=todayKey(),dow=new Date(tk+'T12:00').getDay(),hr=new Date().getHours(),out=[];
@@ -1298,6 +1400,7 @@ function coachItems(){
   const stl=exLog(pfx).slice(0,15).find(([sl,o])=>o.n&&stalled(o.n,pfx));
   if(stl)add(45,'📉',`${stl[1].n} hasn’t moved in 3 sessions. Plateaus are normal — check sleep and protein first, or 🔀 swap it for a fresh variation next block.`);
   if(dow===0&&weekNum(addDays(tk,1))%4===0)add(35,'🧘','Next week is a consolidation week — lighter on purpose. It’s when the gains settle in.');
+  if(((pfx==='her_'?cfg().weakLegHer:cfg().weakLeg)||'')){const lt=legTests(pfx)[0];if(!lt||daysAgo(lt.d)>=28)add(41,'🦵','Leg balance check due (2 min): single-leg press, same weight, reps each leg.',['Open',`go('data')`])}
   const bl=benchLast(pfx);if(!bl||daysAgo(bl)>=42)add(42,'🏅','Athlete check due (10 min) — shows you’re getting more athletic, not just bigger.',['Open',`go('data')`]);
   const lb=S.get('lastBk','');if(hist().length>3&&(!lb||daysAgo(lb)>=7))add(20,'💾','Weekly backup: save a backup file — it protects both of you if this phone’s copy is ever lost.',['Back up',`backupFile()`]);
   return out.sort((a,b)=>b.p-a.p);
@@ -1325,15 +1428,15 @@ function isHol(){const o=offOn(todayKey());return !!o&&o.type==='holiday'}
 
 /* ---- TODAY ---- */
 function setReady(k,v){let r=S.get(P()+'ready',null);if(!r||r.d!==todayKey())r={d:todayKey()};r[k]=v;S.set(P()+'ready',r);MEMO={};render()}
-function redoCheck(){S.set(P()+'ready',null);MEMO={};render()}
+function redoCheck(){const r=S.get(P()+'ready',null);S.set(P()+'ready',r&&r.d===todayKey()&&r.k===1?{d:r.d,k:1}:null);MEMO={};render()}
 /* The morning check-in IS the feedback loop: the answer changes today's weights straight away */
 function checkCard(){
  const ci=checkin(),rd=readiness();
  if(ci){const fx={g:'Full session — go for the targets',a:'Lighter today: weights −5%, 1 set fewer',r:'Recovery: light pump session or a walk'}[rd.st]||'';
-  return `<div class="card ck"><span class="dot ${rd.st}"></span><span class="small" style="flex:1"><b>${fx}</b>${rd.reasons.length?` <span class="dim">· ${rd.reasons.join(', ')}</span>`:''}</span><button class="linkbtn" onclick="redoCheck()">Redo</button></div>`}
+  return `<div class="card ck"><span class="dot ${rd.st}"></span><span class="small" style="flex:1"><b>${fx}</b>${rd.reasons.length?` <span class="dim">· ${rd.reasons.join(', ')}</span>`:''}</span>${kneeCare()?`<span class="chip ${kneeSore()?'on':''}" style="flex:none" onclick="toggleKnee()">🦵 Knee sore</span>`:''}<button class="linkbtn" onclick="redoCheck()">Redo</button></div>`}
  let r=S.get(P()+'ready',null);if(!r||r.d!==todayKey())r={};
  const q=(k,label,opts)=>`<div class="ckrow"><span class="dim small">${label}</span><div>${opts.map((o,i)=>`<span class="chip ${r[k]===i?'on':''}" onclick="setReady('${k}',${i})">${o}</span>`).join('')}</div></div>`;
- return `<div class="card"><h2>Morning check-in</h2>${q('s','Sleep',['<6h','6–7h','7h+'])}${q('e','Energy',['Flat','OK','Good'])}${q('m','Body',['Sore','Bit stiff','Fresh'])}
+ return `<div class="card"><h2>Morning check-in</h2>${q('s','Sleep',['<6h','6–7h','7h+'])}${q('e','Energy',['Flat','OK','Good'])}${q('m','Body',['Sore','Bit stiff','Fresh'])}${kneeCare()?`<div class="ckrow"><span class="dim small">Knees</span><div><span class="chip ${kneeSore()?'on':''}" onclick="toggleKnee()">🦵 Sore today</span></div></div>`:''}
  ${rd.reasons.includes('drinks last night')?'<p class="dim small" style="margin-top:4px">Drinks logged last night — today is already a little lighter.</p>':''}</div>`;
 }
 /* Average change in estimated max across your lifts over the last 6 weeks */
@@ -1461,10 +1564,16 @@ function sessPicks(sess,pfx){
    out[hi][hj]=alt;used.add(alt)}
   used.delete(out[i][j]);out[i][j]=ov;used.add(ov);pinned.add(i+'|'+j);
  });
+ /* 3. sore knee today: knee-heavy picks you didn't choose yourself give way to knee-friendly ones */
+ if(kneeSore(pfx))out.forEach((row,i)=>row.forEach((nm,j)=>{
+  const subs=KNEE_SUB[nm];if(!subs||pinned.has(i+'|'+j))return;const alt=subs.find(x=>!used.has(x));
+  if(alt){used.delete(nm);row[j]=alt;used.add(alt)}}));
  return out;
 }
 function chosenEx(sess,i,pfx){return sessPicks(sess,pfx)[i].join(' + ')}
-function freeOptions(sess,i,j,pfx){const picks=sessPicks(sess,pfx),cur=picks[i][j],taken=new Set(picks.flat());return halfPool(sess.work[i],j).filter(n=>n===cur||!taken.has(n))}
+function freeOptions(sess,i,j,pfx){const picks=sessPicks(sess,pfx),cur=picks[i][j],taken=new Set(picks.flat());let o=halfPool(sess.work[i],j).filter(n=>n===cur||!taken.has(n));
+ if(kneeSore(pfx)){o=o.filter(n=>n===cur||!KNEE_SUB[n]);if(!o.includes(cur))o.unshift(cur)} /* sore knee: the picker never offers the knee-heavy lift back */
+ return o}
 function okToSwap(cur,pfx){if(CONDN.has(cur))return true;const o=setLog(cur,pfx);return !(o&&o.d===todayKey()&&o.sets.some(lg))||confirm('You’ve logged sets on '+cur+' today. Swap anyway? Those sets stay saved and come back if you swap back.')}
 function condReset(sid,i,pfx){const ex=sessOf(sid,pfx).work[i];if(ex&&ex.t==='cond'&&condDone(sid,pfx)){condSync('',pfx,sid,false,0);return true}return false}
 function swapPart(sid,i,j,val,pfx){if(!okToSwap(sessPicks(sessOf(sid,pfx),pfx)[i][j],pfx)){render();return}condReset(sid,i,pfx);S.set(partKey(sid,i,j,pfx),val);render();toast('Swapped to '+val)}
@@ -1508,7 +1617,7 @@ function exCard(sess,ex,i,pfx){
   const rest=!paired?p.rest:straight?75:(pi===parts.length-1?p.rest:0);
   const {rows,note}=rowTargets(p,cur),u=unitFor(pt),label=paired?pt:chosen;
   let head;
-  if(p.kind==='load')head=`${p.sets} × ${p.tr} @ ${kg(p.w)} ${u}`;
+  if(p.kind==='load')head=`${p.uni?p.sets-1:p.sets} × ${p.tr}${p.uni?' + '+p.uni:''} @ ${kg(p.w)} ${u}`;
   else if(p.kind==='as')head=`${p.sets} × ${p.tr} · ${kg(p.w)} kg help`;
   else if(p.kind==='bw')head=p.first?`${p.sets} sets · max clean reps`:`${p.sets} × ${p.tr}${p.ctl?' slow reps':''}${p.w?' +'+kg(p.w)+' kg':''}`;
   else if(p.kind==='t')head=`${p.sets} × ${p.tr} s${p.w?' @ '+kg(p.w)+' kg/hand':''}`;
@@ -1516,7 +1625,8 @@ function exCard(sess,ex,i,pfx){
   else if(p.kind==='cond')head=`${p.min} min`;
   else head=ex.n>1?`${ex.n} rounds`:'1 block';
   const hz=p.kind==='cond'?hrZones(pfx):null;
-  const sub=p.kind==='pwr'?(p.tip||'Speed is the goal, not tiredness'):p.kind==='cond'?(p.easy?'Easy pace today — just keep moving, about '+hz.z2[0]+'–'+hz.z2[1]+' bpm':hrLine(hz)):p.kind==='drill'?'':`range ${p.lo}–${p.hi}${p.sec?' s':''} · rest ${restTxt(rest||p.rest)}`;
+  const sub0=p.kind==='pwr'?(p.tip||'Speed is the goal, not tiredness'):p.kind==='cond'?(p.easy?'Easy pace today — just keep moving, about '+hz.z2[0]+'–'+hz.z2[1]+' bpm':hrLine(hz)):p.kind==='drill'?'':`range ${p.lo}–${p.hi}${p.sec?' s':''} · rest ${restTxt(rest||p.rest)}`;
+  const sub=sub0+(p.uni?` · <span style="color:var(--txt)">${SIDE[p.uni]} leg first</span>, other leg matches its reps; set ${p.uni} = ${SIDE[p.uni]} only`:'')+(p.part?' · last set: + 4–6 half reps in the stretch':'')+(p.knee?' · 🦵 −10%':'');
   const ww=whyWeight(p,pfx);if(ww)infoW+=`<p><b>${paired?esc(pt)+' — w':'W'}hy this ${p.kind==='load'?'weight':'target'}:</b> ${ww}</p>`;
   const rec=lastRecord(pt,pfx),pr=S.get('pr_'+pfx+slug(pt),null);
   const extras=[];
@@ -1529,7 +1639,7 @@ function exCard(sess,ex,i,pfx){
    if(p.kind==='drill'||p.kind==='cond')return `<div class="setrow drill${s.ok?' done':''}" data-x="${esc(label)}" data-si="${si}"${p.kind==='cond'?` data-cmin="${p.min}"`:''}><span class="sn">${p.kind==='cond'?'🫀':si+1}</span><span class="dl">${p.kind==='cond'?'Done — logs '+p.min+' min of cardio':ex.n>1?'Round '+(si+1):'Done'}</span>
     <button class="tick${s.ok?' on':''}" aria-label="Done" onclick="tickSet(this,'${nm}',${si},'${pfx}','${sess.id}',0)">✓</button></div>`;
    const wv=rw.w===''||rw.w==null?'':kg(rw.w);
-   return `<div class="setrow${s.ok?' done':''}" data-x="${esc(label)}" data-si="${si}" data-u="${u}"><span class="sn">${si+1}</span>
+   return `<div class="setrow${s.ok?' done':''}" data-x="${esc(label)}" data-si="${si}" data-u="${u}"><span class="sn">${p.uni&&si===p.sets-1?p.uni:si+1}</span>
    <input type="number" inputmode="decimal" placeholder="${wv||u}" data-v="${wv}" value="${esc(s.w||'')}" oninput="saveSet('${nm}',${si},'w',this.value,'${pfx}','${sess.id}')">
    <input type="number" inputmode="numeric" placeholder="${rw.r||(p.lo+'–'+p.hi)}" data-v="${rw.r||''}" value="${esc(s.r||'')}" oninput="saveSet('${nm}',${si},'r',this.value,'${pfx}','${sess.id}')">
    <button class="tick${s.ok?' on':''}" aria-label="Set done" onclick="tickSet(this,'${nm}',${si},'${pfx}','${sess.id}',${rest})">✓</button></div>`;
@@ -1547,7 +1657,7 @@ function exCard(sess,ex,i,pfx){
    <div class="name">${esc(chosen)}</div><span class="exnotes" data-parts="${esc(JSON.stringify(parts))}" data-p="${pfx}">${parts.map(pt=>noteGet(pt,pfx)).filter(Boolean).map(n=>`<span class="exnote">📝 ${esc(n)}</span>`).join(' ')}</span>${skipped?`<div class="donesum skp" onclick="toggleSkip('${sess.id}',${i},'${pfx}')">⏭ Skipped today · tap to bring back</div>`:`<div class="donesum" onclick="this.closest('.ex').classList.toggle('open')"><span class="ds1">✓ Done · tap to see sets</span><span class="ds2">▴ fold up</span></div>`}</div>
    <div class="exbtns">${!paired&&ex.pool.length>1?`<button class="iconbtn" aria-label="Swap exercise" onclick="shufflePart('${sess.id}',${i},0,'${pfx}')">🔀</button>`:''}<button class="iconbtn" aria-label="How and why" onclick="toggleInfo('${uid}')">ⓘ</button></div></div>
   <div class="info${openInfo.has(uid)?'':' hide'}" id="info_${uid}">
-   <p><b>How:</b> ${ex.cue}</p>${paired&&!straight&&ex.st?`<p><b>Station:</b> ${ex.st}</p>`:''}${ex.why?`<p><b>Why this exercise:</b> ${ex.why}</p>`:''}${infoW}${mus?`<p class="dim">Works: ${mus}</p>`:''}
+   <p><b>How:</b> ${ex.cue}</p>${kneeCare(pfx)&&parts.some(kneeHeavy)?`<p><b>🦵 </b>${KNEE_CUE}</p>`:''}${paired&&!straight&&ex.st?`<p><b>Station:</b> ${ex.st}</p>`:''}${ex.why?`<p><b>Why this exercise:</b> ${ex.why}</p>`:''}${infoW}${mus?`<p class="dim">Works: ${mus}</p>`:''}
    ${parts.map((pt,pi)=>{const opts=freeOptions(sess,i,pi,pfx);return opts.length>1?`<label>${paired?'Exercise '+'AB'[pi]:'Pick exercise'}</label><select onchange="swapPart('${sess.id}',${i},${pi},this.value,'${pfx}')">${opts.map(p=>`<option ${p===pt?'selected':''}>${esc(p)}</option>`).join('')}</select>`:''}).join('')}
    ${!paired&&ex.t!=='drill'&&ex.t!=='cond'?`<p style="margin:8px 0 0"><button class="linkbtn" onclick="howTo('${jsq(parts[0])}')">▶ Watch the form</button></p>`:''}
    ${ex.t!=='drill'&&ex.t!=='cond'&&ex.t!=='pwr'?parts.map(pt=>`<label>Note for ${esc(pt)} (seat, pin, grip…)</label><input type="text" maxlength="60" value="${esc(noteGet(pt,pfx))}" placeholder="e.g. seat 4 · pin 3" onchange="noteSave(this,'${jsq(pt)}','${pfx}')">`).join(''):''}
@@ -1566,7 +1676,7 @@ function sessView(sess){
  <div class="card" style="margin-top:10px"><div class="eyebrow">${sess.extra?'Optional extra':dt.ic+' '+dt.n} · ≈ ${estMin(sess,pfx)} min</div>
  <div class="big" style="font-size:22px">${esc(sess.title)}</div>
  ${plan.notes.length?`<p class="small" style="color:var(--amb)">${plan.notes.join(' ')}</p>`:''}
- <p class="small dim">Warm-up: ${esc(myWarm())} → ${sess.prep}</p></div>
+ <p class="small dim">Warm-up: ${esc(myWarm())} → ${kneePrep(sess.prep,pfx)}</p></div>
  ${sess.work.map((ex,i)=>exCard(sess,ex,i,pfx)).join('')}
  ${herS?`<div class="card" style="border-color:var(--pink)"><h2 style="color:var(--pink);margin:0">Clare · ${esc(herS.title)}</h2>
  <p class="dim small">${DAYTYPE[planFor(herS,'her_').t].ic} ${DAYTYPE[planFor(herS,'her_').t].n} · her own weights, saved to her profile</p></div>
@@ -1672,7 +1782,12 @@ function progressCard(){
  else if(dw!=null&&dw<-0.025*myWt()){cls='a';msg='Dropping faster than ~1% a week'+b+'. Add ~150 kcal/day (carbs around training) to protect muscle.'}
  else if((dw==null||dw>-0.3)&&(dz==null||dz>-0.5)){cls='a';msg='Flat for about three weeks'+b+'. Next step: 150–200 kcal/day less on Mon–Thu from carbs or fats (never protein) — or halve one evening’s drinks, which does the same. Training stays unchanged.'}
  else{cls='g';msg='Trending down'+b+'. On track.'}
- return `<div class="banner ${cls}"><b>Progress check:</b> ${msg}</div>`;
+ /* one-tap tweak, at most every 14 days so each change gets time to show */
+ const ka=kAdj(),kd=kAdjDate(),recent=kd&&daysAgo(kd)<14;let act='';
+ if(cls==='a'&&!recent){const d=/Add|add/.test(msg)&&!/less/.test(msg)?150:/less|Trim/.test(msg)?-150:0;
+  if(d&&ka+d>=-450&&ka+d<=300)act=`<button class="btn2 sm" style="margin-top:6px" onclick="applyKadj(${d})">Apply ${d>0?'+':'−'}150 kcal/day</button>`}
+ const tw=ka?` <span class="dim">· your targets include a ${ka>0?'+':''}${ka} kcal tweak${recent?' ('+fmtD(kd)+' — give it 2 weeks)':''} <button class="linkbtn" onclick="applyKadj(0)">reset</button></span>`:'';
+ return `<div class="banner ${cls}"><b>Progress check:</b> ${msg}${tw}${act?'<br>'+act:''}</div>`;
 }
 function whtr(){
  const m=metrics(),ks=Object.keys(m).filter(d=>m[d].waist!=null).sort();
@@ -1783,6 +1898,7 @@ function dataView(){
   <div><label>Chest cm (at the nipple)</label><input type="number" inputmode="decimal" placeholder="${her?'90':'104'}" value="${tm.chest??''}" oninput="saveMetric('${dk}','chest',this.value)" onchange="render()"></div></div>
   <p class="dim small">Same tape, same spot, first thing in the morning. ${(()=>{const a=trendDelta('arm',56),c=trendDelta('chest',56);return a!=null||c!=null?'Change vs 1–2 months ago: '+[a!=null?'arm '+(a>0?'+':'')+a+' cm':null,c!=null?'chest '+(c>0?'+':'')+c+' cm':null].filter(Boolean).join(' · ')+'.':'A tape beats the mirror for spotting arm and chest growth — expect about +0.5 cm on the arm per 2–3 months when it’s working.'})()}</p></div>
  ${sp?`<div class="card">${sp}</div>`:''}
+ ${legCard()}
  ${benchCard()}
  ${days.length?`<details class="card" style="display:block"><summary>History</summary><table><tr><th>Date</th><th>Weight</th><th>Waist</th><th>Arm</th><th>Chest</th></tr>${days.map(d=>`<tr><td>${fmtD(d)}</td><td>${m[d].wt??''}</td><td>${m[d].waist??''}</td><td>${m[d].arm??''}</td><td>${m[d].chest??''}</td></tr>`).join('')}</table></details>`:''}`;
 }
@@ -1873,6 +1989,9 @@ function moreView(){
   <p class="dim small">If your doctor has given you a top heart rate, enter it and every cardio target stays under it.</p>
   <label>Rest-timer sound</label>${chips('timerSound',[['on','Soft beep (mixes with your music)'],['off','Silent — just watch the bar']])}
   <label>Dumbbells at your gym go up in</label>${chips('dbStep',[[2,'2 kg'],[2.5,'2.5 kg']])}
+  <label>Heaviest dumbbells at your gym</label>${chips('dbMax',[[30,'30 kg'],[40,'40 kg'],[50,'50 kg'],[60,'60 kg']])}
+  <label>Knee care — ${WHO()}</label>${chips(prof==='her'?'kneeHer':'knee',[['on','On (🦵 tap on Today)'],['off','Off']])}
+  <label>Weaker leg — ${WHO()}</label>${chips(prof==='her'?'weakLegHer':'weakLeg',[['','Even'],['L','Left'],['R','Right']])}
   <label>Machine & cable stacks go up in</label>${chips('mcStep',[[2.5,'2.5 kg'],[5,'5 kg']])}
   <label>Warm-up — Brian</label><input type="text" value="${esc(c.warm)}" onchange="setCfg('warm',this.value)">
   <label>Warm-up — Clare</label><input type="text" value="${esc(c.warmHer)}" onchange="setCfg('warmHer',this.value)">
