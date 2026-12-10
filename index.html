@@ -118,7 +118,19 @@ label{font-size:11.5px;color:var(--dim);display:block;margin:8px 0 4px}
 .timer .tbar i{display:block;height:100%;width:100%;background:rgba(255,255,255,.85);border-radius:3px;transition:width .25s linear}
 .timer span{font-size:20px;min-width:52px;text-align:right;cursor:pointer}
 .timer button{background:rgba(0,0,0,.22);border:none;color:var(--accTxt);font-weight:800;font-size:12.5px;border-radius:999px;padding:7px 11px;min-height:34px}
-.timer.go{background:linear-gradient(135deg,#4ade80,#2dd4bf);color:#052e16}
+.timer.go,.timer.work{background:linear-gradient(135deg,#4ade80,#2dd4bf);color:#052e16}
+.timer.iv .tlab{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;letter-spacing:0;font-size:12.5px;opacity:1}
+.timer.iv .tbar{display:none}
+.timer.iv .tadd{display:none}
+.fin{margin-top:8px}
+.finmv{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.finmv span{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:4px 9px;font-size:12.5px}
+.finmv b{color:var(--acc);margin-right:3px}
+.ivbox{display:flex;align-items:center;gap:10px;margin-top:8px}
+.ivbox .btn2{flex:none}
+.ivl{color:var(--dim);min-width:0}
+.ex.complete .fin{display:none}
+.ex.complete.open .fin{display:block}
 .toast{position:fixed;left:50%;top:calc(128px + env(safe-area-inset-top));transform:translate(-50%,-16px);opacity:0;background:#4ade80;color:#052e16;font-weight:800;padding:11px 18px;border-radius:999px;z-index:60;box-shadow:0 12px 32px rgba(0,0,0,.55);transition:all .25s;pointer-events:none;font-size:14px;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -240,14 +252,14 @@ details.howto summary::after{font-size:16px}
 <header>
   <div class="hdrrow"><div><h1>RECOMP<span>43</span></h1><div class="sub" id="hdrSub2"></div></div>
   <div class="pswitch" id="pswitch"></div></div>
-  <div class="timer hide" id="timer"><div class="tlab">Rest</div><div class="tbar"><i id="timerFill"></i></div><span id="timerBox" onclick="stopTimer()">0:00</span><button onclick="addTime(30)">+30s</button><button onclick="stopTimer()">Skip</button></div>
+  <div class="timer hide" id="timer"><div class="tlab" id="timerLab">Rest</div><div class="tbar"><i id="timerFill"></i></div><span id="timerBox" onclick="if(!IV)stopTimer()">0:00</span><button class="tadd" onclick="addTime(30)">+30s</button><button id="timerSkip" onclick="timerSkip()">Skip</button></div>
 </header>
 <main id="main"></main>
 <div class="sessbar hide" id="sessbar"></div>
 <div class="toast" id="toast"></div>
 <nav id="nav"></nav>
 <script>
-const VERSION='7.3';
+const VERSION='8.0';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* ============ STORAGE / PROFILE ============ */
 const S={
@@ -272,7 +284,7 @@ let MEMO={};
 function memo(k,fn){if(!(k in MEMO))MEMO[k]=fn();return MEMO[k]}
 
 /* ============ SETTINGS ============ */
-const CFG_DEF={wt:86,wtHer:64,ht:180,htHer:165,age:43,ageHer:43,mode:'recomp',modeHer:'recomp',start:'',wake:'07:30',variety:'med',ssMode:'pair',style:'hyp',medBall:'no',slamBall:'yes',
+const CFG_DEF={wt:86,wtHer:64,ht:180,htHer:165,age:43,ageHer:43,mode:'recomp',modeHer:'recomp',start:'',wake:'07:30',variety:'med',ssMode:'pair',style:'hyp',styleHer:'hyp',medBall:'no',slamBall:'yes',
  dbStep:2,mcStep:2.5,dbMax:40,knee:'off',kneeHer:'on',weakLeg:'',weakLegHer:'R',kadj:0,kadjHer:0,kadjD:'',kadjDHer:'',timerSound:'on',cardioGoal:200,cardioGoalHer:150,hrCap:'',hrCapHer:'',warm:'5 min uphill walk — 15% incline at 4 km/h',warmHer:'5 min uphill walk — 15% incline at 4 km/h'};
 function cfg(){return Object.assign({},CFG_DEF,S.get('cfg',{}))}
 function ensureStart(){
@@ -336,13 +348,13 @@ function dayType(sid,pfx,dk){
 /* Every session ends with a cardio block — its length is worked out to fill the hour (condMin). */
 const COND_CUE='Intervals: “hard” means strong but controlled — you can still say a few words — never an all-out sprint. Steady options: brisk, you can talk in sentences. Breathe out on every effort.';
 const COND_WHY='Belly fat responds to your total weekly cardio, and intervals cut abdominal fat in less time (Maillard 2018, Wewege 2017). Doing it after the weights costs no muscle (Schumann 2022). Its length is set to fill your hour.';
-const COND_UP=['Bike intervals — 30 s hard / 30 s easy','Rower intervals — 1 min hard / 1 min easy','Incline treadmill — 1 min fast / 1 min easy','Kettlebell swings — 15 at the top of each minute','Cross-trainer intervals — 1 min hard / 1 min easy'];
+const COND_UP=['Bike intervals — 30 s hard / 30 s easy','Rower intervals — 1 min hard / 1 min easy','Incline treadmill — 1 min fast / 1 min easy','Kettlebell swings — 20 s on / 40 s off','Cross-trainer intervals — 1 min hard / 1 min easy'];
 const COND_LO=['Incline walk — steady and brisk','Battle ropes — 20 s on / 40 s off','Ski erg — 30 s hard / 30 s easy','Rower — steady','Cross-trainer — steady'];
 const condSlot=lower=>({r:20,t:'cond',fill:true,tag:'🫀 Cardio finisher',pool:lower?COND_LO:COND_UP,m:{},cue:COND_CUE,why:COND_WHY});
 /* minutes for the fixed-length cardio options on the Engine day (others carry "N min" in their name) */
 const CMIN={'Norwegian 4×4 (green days, Blocks 2–3)':28,'Rower — 6×500m (90s rest)':22,'Battle ropes — 10×30s on/30s off':10,'Assault bike — 5×2 min hard/2 easy':20,'Ski erg — 8×250m':16,'Intervals: 1 min brisk / 2 min easy ×8':24,'Rower — 5×400m easy-hard':18,'Battle ropes — 8×20s on/40s off':8};
 /* names of every cardio-block option (they are logged as minutes, never as sets) */
-const CONDN=new Set(COND_UP.concat(COND_LO));
+const CONDN=new Set(COND_UP.concat(COND_LO)); /* the athletic finishers and a few retired names are added further down */
 const PAIR_WHY='Opposite muscles take turns, so one rests while the other works: the same muscle growth in about half the time (Iversen 2021, Robbins 2010), and your heart rate stays up.';
 /* ============ SESSIONS (Brian) — Upper/Lower, every muscle ~2×/week at 3–4 sessions; power + abs every week ============ */
 const ROT=['upA','loA','upB','loB'];
@@ -385,12 +397,12 @@ const SESSIONS=[
    {r:6,t:'core',tag:'Obliques · Waist',pool:['Pallof Press','Suitcase Carry (sec/side)','Side Plank (sec/side)','Cable Woodchop'],m:{Obliques:1,Abs:.5},cue:'Resist the twist — hips and ribs stay square',why:'Anti-rotation and side work train the obliques — the muscles under the love handles — that hold the waist in and protect the back (McGill 2010).'},
    condSlot(true)]},
  {id:'ath',grp:0,title:'Extra — Athletic Session',short:'Athletic',lower:true,extra:true,focus:'Power · Speed · Agility · Carries',
-  prep:'leg swings ×10/side · 2×20 m skips · 2×5 pogo hops',
+  prep:'leg swings ×10/side · glute bridges ×12 · 2×5 pogo hops',
   work:[
    {t:'pwr',pool:['Lateral Bound','Skater Hops','Broad Jump'],m:{},cue:'Stick every landing for a second — knee over toes',why:'Side-to-side power and landing control: what gym-only training never trains, and what protects knees and ankles in sport.'},
    {t:'pwr',pool:['Med-Ball Rotational Throw','Slam Ball Slam','Med-Ball Chest Pass'],m:{},cue:'Turn from the hips, throw hard, reset fully',why:'Rotational power — golf, padel, tennis, football — and a quick, strong trunk.'},
-   {t:'drill',n:6,pool:['Bike sprints — 10s all-out / 50s easy','Rower sprints — 15s hard / 45s easy','Treadmill incline sprints — 15s / 45s'],m:{},cue:'All-out bursts with full recovery — speed, not tiredness',why:'Short sprints with long recoveries build top speed and power with little fatigue, and repeated sprints also lift VO₂ max.'},
-   {t:'drill',n:3,pool:['Lateral shuffle — 20s','Step-over drill on a bench — 20s','Carioca — 20 m'],m:{},cue:'Quick feet, low hips',why:'Footwork and agility — reacting and changing direction fast.'},
+   {t:'drill',n:6,pool:['Bike sprints — 10s fast / 50s easy','Rower sprints — 15s hard / 45s easy','Treadmill incline sprints — 15s / 45s'],m:{},cue:'Fast, smooth bursts with full recovery — speed, not tiredness; never a flat-out grind',why:'Short sprints with long recoveries build top speed and power with little fatigue, and repeated sprints also lift VO₂ max.'},
+   {t:'drill',n:3,pool:['Jump rope — 20s fast','Fast step-ups on a low step — 20s','Battle rope waves — 20s'],m:{},cue:'Quick and light, then walk it off',why:'Footwork and agility — reacting and changing direction fast.'},
    {t:'core',pool:['Farmer’s Carry (sec)','Suitcase Carry (sec/side)','Overhead Carry (sec)'],m:{Abs:1},cue:'Walk tall, ribs down, no leaning',why:'Carries build grip, core and posture together — the most real-life kind of strong.'}]},
  {id:'eng',grp:0,title:'Extra — Engine (cardio)',short:'Engine',lower:false,extra:true,focus:'Heart · Lungs · Fat burn',
   prep:'5 min easy on the same machine',
@@ -400,58 +412,93 @@ const SESSIONS=[
    {t:'drill',n:1,pool:['Mobility — 8 min'],m:{},cue:'Couch stretch · 90/90 · t-spine · hamstring floss',why:''}]}
 ];
 
-/* ============ ATHLETIC STYLE (Brian, optional — More → Your programme) ============
-   Same split, same session ids (upA/loA/upB/loB) and same weekly waves, so history, rotation and logged weights carry over.
-   Every session: ⚡ power primer → heavy main lift → single-limb strength pair → muscle pair → trunk/carry → cardio.
-   Small-gym kit only: dumbbells, one bench, a cable station, the pull-up bar and one kettlebell; med/slam-ball moves have ball-free stand-ins (cfg medBall/slamBall).
-   Slot numbers r 30+ are new, so swaps made in one style never leak into the other. Rep floor 6 and RIR 2 still apply. */
-const ATH_PWR_WHY='Explosive reps first, while you’re fresh, then the heavy lift: power and strength in one session — and the jumps or throws can make the next lift feel lighter (Seitz & Haff 2016).';
-const ATH_UNI_WHY='One arm or one leg at a time: the trunk has to stop you twisting or tipping — how strength is used in sport. Gains in strength, speed and agility match two-legged lifting (Speirs 2016), and left–right gaps even out.';
-/* athletic finisher: work you'd see in a sports gym — still "strong but controlled", never all-out (aortic root) */
-const COND_ATH=['Kettlebell swings — 15 at the top of each minute','Battle ropes — 20 s on / 40 s off','Slam ball + bike — 30 s each, alternate','Shuttle runs — 2×10 m, walk back','Rower intervals — 1 min hard / 1 min easy','Ski erg — 30 s hard / 30 s easy'];
-const condSlotAth=()=>({r:20,t:'cond',fill:true,tag:'🫀 Athletic conditioning',pool:COND_ATH,m:{},cue:COND_CUE,why:'Short, repeatable bursts like the efforts in sport — they lift your fitness and burn belly fat (Maillard 2018). Strong but controlled, never an all-out sprint.'});
+/* ============ ATHLETIC STYLE (both profiles — the ⚡ switch on Today) ============
+   Same split, same session ids and the same weekly waves as the muscle plan, so history, rotation and logged weights carry over.
+   Every session: ⚡ explosive reps paired with a heavy lift → one-arm / one-leg strength pair → bodyweight or
+   long-length pair → trunk (rotation, carries, hanging abs) → a timed finisher that changes every visit.
+   Rules: no machines, nothing seated, nothing that isolates one muscle on a fixed path (a test enforces it — swap lists
+   included). Rep floor 6 and 2 reps in reserve on the heavy lift; the finisher is "strong but controlled", never all-out.
+   Small-gym kit: dumbbells, one bench, a bar, a cable, the pull-up bar, one kettlebell; ball moves have ball-free stand-ins.
+   Slot numbers (r): 32–34 as before · 40 = power + strength pair · 35 = finisher · 36 = pairs new in v8. Never reuse one. */
+const ATH_CON_WHY='Explosive reps, the heavy lift, then rest. Pairing a fast move with a heavy one improves athletic performance (Cormier 2020), and from round two each explosive set lands a couple of minutes after a heavy one, when the muscles fire harder (Seitz & Haff 2016). Power fades earlier and faster than strength with age (Reid & Fielding 2012); moving loads fast is what trains it (Balachandran 2022). ';
+const ATH_UNI_WHY='One arm or one leg at a time: the trunk has to stop you twisting or tipping — how strength is used in sport. Strength gains match two-sided lifting (Speirs 2016), single-leg jumping improves more (Liao 2022), and left–right gaps even out.';
+const ATH_BW_WHY='Pushing and pulling your own body with a rigid trunk. Taken close to the last clean rep, push-ups build the chest and triceps as well as the bench press (Kikuchi 2017, Calatayud 2015), and free weights grow as much muscle as machines (Haugen 2023). ';
+const ATH_ROT_WHY='Throws, swings and changes of direction start in the hips and pass through the trunk. Strong rotation and anti-rotation keep that power from leaking — and protect the lower back (McGill 2010).';
+const ROT_CUE='Chops and landmine turns: turn from the hips, arms long, breathe out on the turn · Pallof press: nothing turns — press out and hold 2 s';
+const ATH_CARRY_WHY='Carries train grip, trunk and posture together — the most real-life kind of strong. One-sided carries work the obliques hard (McGill 2009), and grip strength tracks with healthy ageing (Celis-Morales 2018).';
+/* Finishers: a guided interval timer runs them (▶ on the card). After an upper-body session the legs and lungs work;
+   after a leg session the arms and trunk do. A new one every visit; never the gear the session already used. */
+const FIN_CUE='Tap ▶ and follow the beeps. Work = strong but controlled — you can still say a few words — never an all-out sprint. Breathe out on every effort. Kit busy, or not for you? 🔀 picks another.';
+const FIN_WHY='Circuit-style intervals raise fitness, keep strength and lower body fat (Ramos-Campo 2021); intervals reduce belly fat (Maillard 2018) in less time than steady cardio (Wewege 2017). A different one every visit, and never the gear you already used today.';
+const COND_ATH_UP=['Swing & carry — 30 s on / 30 s off','Bike power — 20 s fast / 40 s easy','Dumbbell flow — 30 s on / 30 s off','Rower power — 30 s strong / 30 s easy','Treadmill hills — 1 min steep / 1 min easy','Jump rope — 30 s on / 30 s off','Cross-trainer power — 30 s strong / 30 s easy'];
+const COND_ATH_LO=['Ropes & slams — 20 s on / 40 s off','Ski erg power — 30 s strong / 30 s easy','Mat circuit — 30 s on / 30 s off','Rope waves — 20 s on / 40 s off','Easy-legs rower — 1 min strong / 1 min easy','Slam ball — 20 s on / 40 s off','Bike flush — 1 min brisk / 1 min easy'];
+const condSlotAth=lower=>({r:35,t:'cond',fill:true,fresh:true,max:15,tag:'🫀 Athletic finisher',pool:lower?COND_ATH_LO:COND_ATH_UP,m:{},cue:FIN_CUE,why:FIN_WHY});
+/* w/r = work/rest seconds · mv = what to do in each work interval (they rotate) · g = gear it uses · k = hard on a sore knee · d = what to grab [Brian, Clare] */
+const FIN={
+ 'Bike intervals — 30 s hard / 30 s easy':{w:30,r:30},'Rower intervals — 1 min hard / 1 min easy':{w:60,r:60},'Incline treadmill — 1 min fast / 1 min easy':{w:60,r:60},
+ 'Kettlebell swings — 20 s on / 40 s off':{w:20,r:40,g:['kb'],mv:['Kettlebell swings'],d:['Kettlebell 16–20 kg · about 12 swings a round','Kettlebell 8–12 kg · about 12 swings a round']},
+ 'Cross-trainer intervals — 1 min hard / 1 min easy':{w:60,r:60},'Battle ropes — 20 s on / 40 s off':{w:20,r:40,g:['rope'],mv:['Alternating waves','Double slams']},'Ski erg — 30 s hard / 30 s easy':{w:30,r:30},
+ 'Swing & carry — 30 s on / 30 s off':{w:30,r:30,g:['kb','carry'],mv:['Kettlebell swings','Carry — left hand','Kettlebell swings','Carry — right hand'],d:['One kettlebell, 16–20 kg','One kettlebell, 8–12 kg']},
+ 'Bike power — 20 s fast / 40 s easy':{w:20,r:40},
+ 'Dumbbell flow — 30 s on / 30 s off':{w:30,r:30,k:1,mv:['Goblet squat','Reverse lunge','Romanian deadlift'],d:['Light dumbbells, 8–10 kg — smooth, never rushed','Light dumbbells, 4–6 kg — smooth, never rushed']},
+ 'Rower power — 30 s strong / 30 s easy':{w:30,r:30},
+ 'Treadmill hills — 1 min steep / 1 min easy':{w:60,r:60,d:['Steep = 12–15% at a fast walk · easy = 3%','Steep = 10–12% at a fast walk · easy = 2%']},
+ 'Cross-trainer power — 30 s strong / 30 s easy':{w:30,r:30},
+ 'Jump rope — 30 s on / 30 s off':{w:30,r:30,k:1,g:['jump'],mv:['Easy bounce','Fast feet','Side to side'],d:['A skipping rope from the functional area','A skipping rope from the functional area']},
+ 'Ropes & slams — 20 s on / 40 s off':{w:20,r:40,g:['rope','slam'],mv:['Rope waves','Slam-ball slams','Rope double slams','Slam-ball side slams'],d:['Battle ropes + slam ball 6–10 kg','Battle ropes + slam ball 4–6 kg']},
+ 'Mat circuit — 30 s on / 30 s off':{w:30,r:30,mv:['Mountain climbers','Plank shoulder taps','Push-ups'],d:['Just a mat','Just a mat — push-ups with hands on a bench if needed']},
+ 'Ski erg power — 30 s strong / 30 s easy':{w:30,r:30},
+ 'Easy-legs rower — 1 min strong / 1 min easy':{w:60,r:60,d:['Light push with the legs — let the back and arms do the work','Light push with the legs — let the back and arms do the work']},
+ 'Slam ball — 20 s on / 40 s off':{w:20,r:40,g:['slam'],mv:['Overhead slams','Side-to-side slams'],d:['Slam ball 6–10 kg','Slam ball 4–6 kg']},
+ 'Rope waves — 20 s on / 40 s off':{w:20,r:40,g:['rope'],mv:['Alternating waves','Double slams','Side-to-side waves']},
+ 'Bike flush — 1 min brisk / 1 min easy':{w:60,r:60}};
+/* gear a strength or power move uses — the finisher won't use it again in the same session */
+const GEAR={'Kettlebell Swing':'kb','Battle Rope Slams':'rope','Slam Ball Slam':'slam','Suitcase Carry (sec/side)':'carry','Farmer’s Carry (sec)':'carry','Overhead Carry (sec)':'carry','Squat Jump':'jump','Box Jump (step down)':'jump','Pogo Hops':'jump','Broad Jump':'jump','Light DB Jump Squat':'jump','Lateral Bound':'jump','Skater Hops':'jump'};
+function finOk(name,pfx){const f=FIN[name]||{};return !(f.k&&kneeSore(pfx))&&!((f.g||[]).includes('slam')&&cfg().slamBall==='no')}
 const SESSIONS_ATH=[
- {id:'upA',grp:0,title:'Upper A — Athletic: Push & Pull',short:'Upper A',lower:false,ath:true,focus:'Power · Chest · Back · Trunk',
-  prep:'band pull-aparts ×15 · cat-cow ×8 · 2×5 fast push-ups · 3 easy reps of your power move',
+ {id:'upA',grp:0,title:'Upper A — Athletic Chest & Back',short:'Upper A',lower:false,ath:true,focus:'Power · Chest · Back · Rotation',
+  prep:'band pull-aparts ×15 · cat-cow ×8 · 5 slow push-ups · 3 easy reps of your power move',
   work:[
-   {r:30,t:'pwr',pool:['Plyo Push-up','Med-Ball Chest Pass','Speed DB Bench Press','Med-Ball Overhead Throw','DB Push Press (light, fast)'],m:{},cue:'Fast and crisp — stop the set when the speed drops',why:ATH_PWR_WHY},
-   {r:31,t:'main',pool:['Flat DB Bench Press','Barbell Bench Press'],m:{Chest:1,Triceps:.5,Shoulders:.5},cue:'Control down, press up fast; breathe out as you press',why:'Lower with control, then press with intent: trying to move the weight fast builds more power than slow reps with the same load (González-Badillo 2014). Never below 6 reps, always 2 in reserve.'},
-   {r:32,t:'ss',z:'acc',pool:['Single-Arm DB Bench Press + 1-Arm DB Row','Half-Kneeling 1-Arm Cable Press + Half-Kneeling 1-Arm Cable Row'],alt:[['Incline DB Press'],['Chest-Supported DB Row']],m:[{Chest:1,Triceps:.5,Obliques:.5},{Back:1,Biceps:.5}],st:'one bench and one dumbbell, or one cable station',cue:'Press: hips stay flat on the bench, don’t let the body roll · Row: no twisting, pull to the hip',why:ATH_UNI_WHY},
-   {r:33,t:'ss',pool:['Inverted Row + Weighted Push-up','Renegade Row + Deficit Push-up','Bent-Over DB Row + Weighted Dip'],m:[{Back:1,Biceps:.5},{Chest:1,Triceps:.5}],st:'a Smith or rack bar at hip height (push-ups on the floor beside it), or one pair of dumbbells, or the dip bars',cue:'Body rigid like a plank on every rep · Push-up/dip: full stretch at the bottom, a plate on the back when easy',why:'Pushing and pulling while holding a rigid trunk: strength that transfers, and close to failure it builds muscle as well as machines do. '+PAIR_WHY},
-   {r:34,t:'core',tag:'⚡ Rotation · Trunk',pool:['Landmine Rotation','Cable Woodchop','Pallof Press'],m:{Obliques:1,Abs:.5},cue:'Turn from the hips, arms stay long; breathe out on the turn',why:'Throws, swings and changes of direction start in the hips and pass through the trunk. Strong rotation and anti-rotation keep that power from leaking — and protect the lower back (McGill 2010).'},
-   condSlotAth()]},
- {id:'loA',grp:0,title:'Lower A — Athletic: Squat & Jump',short:'Lower A',lower:true,ath:true,focus:'Jumps · Quads · Glutes · Hamstrings · Groin',
+   {r:40,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Plyo Push-up + Alternating DB Bench Press','Med-Ball Chest Pass + Barbell Bench Press','Speed DB Bench Press + Flat DB Bench Press'],m:[{},{Chest:1,Triceps:.5,Shoulders:.5}],st:'one bench with your dumbbells or the bar — explosive reps on the floor beside it, or on the bench with a lighter pair',
+    cue:'A: fast, crisp reps — stop when they slow · 20–30 s · B: lower with control, press up fast, breathe out as you press · then rest. Alternating press: one dumbbell waits at the top while the other works',
+    why:ATH_CON_WHY+'Pressing with intent — trying to move the weight fast — builds more strength than slow reps with the same load (González-Badillo 2014). Never below 6 reps, always 2 in reserve.'},
+   {r:32,t:'ss',z:'acc',pool:['Single-Arm DB Bench Press + Split-Stance 1-Arm DB Row','Half-Kneeling 1-Arm Cable Press + Half-Kneeling 1-Arm Cable Row'],alt:[['Staggered-Stance 1-Arm Cable Press'],['Standing 1-Arm Cable Row']],m:[{Chest:1,Triceps:.5,Obliques:.5},{Back:1,Biceps:.5}],st:'one bench and one dumbbell, or one cable station',cue:'Press: hips stay flat on the bench, don’t let the body roll · Row: feet split, one hand on the bench, no twisting, pull to the hip',why:ATH_UNI_WHY},
+   {r:33,t:'ss',pool:['Inverted Row + Weighted Push-up','Renegade Row + Deficit Push-up','Bent-Over DB Row + Weighted Dip'],alt:[[],['Feet-Elevated Push-up','Archer Push-up']],m:[{Back:1,Biceps:.5},{Chest:1,Triceps:.5}],st:'a bar at hip height (push-ups on the floor beside it), or one pair of dumbbells, or the dip bars',cue:'Body rigid like a plank on every rep · Push-up/dip: full stretch at the bottom; slow the lowering or add a plate when it gets easy',why:ATH_BW_WHY+PAIR_WHY},
+   {r:34,t:'core',tag:'⚡ Rotation · Trunk',pool:['Landmine Rotation','Cable Woodchop','Pallof Press','Half-Kneeling Cable Chop'],m:{Obliques:1,Abs:.5},cue:ROT_CUE,why:ATH_ROT_WHY},
+   condSlotAth(false)]},
+ {id:'loA',grp:0,title:'Lower A — Athletic Legs: Squat & Jump',short:'Lower A',lower:true,ath:true,focus:'Jumps · Quads · Glutes · Hamstrings · Groin',
   prep:'world’s greatest stretch ×3/side · 10 bodyweight squats · lateral lunges ×5/side · 2×5 pogo hops, landing softly',
   work:[
-   {r:30,t:'pwr',pool:['Squat Jump','Box Jump (step down)','Pogo Hops'],m:{},cue:'Jump high, land soft and quiet, reset between reps',why:ATH_PWR_WHY},
-   {r:31,t:'main',pool:['Front Squat','Barbell or Smith Squat'],m:{Quads:1,Glutes:.5},cue:'Down with control, drive up fast; breathe out on the way up',why:'The front squat keeps the torso upright and the knees forward — quads, glutes and trunk together, with less load on the lower back than a back squat (Gullett 2009).'},
+   {r:40,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Squat Jump + Front Squat','Box Jump (step down) + Barbell Back Squat'],alt:[['Pogo Hops','Light DB Jump Squat','Kettlebell Swing','Slam Ball Slam'],['Goblet Squat']],m:[{},{Quads:1,Glutes:.5}],st:'the squat rack — the explosive reps on the floor in front of it',
+    cue:'A: fast and springy — jumps land soft and quiet · 20–30 s · B: down with control, drive up fast, breathe out on the way up · then rest',
+    why:ATH_CON_WHY+'A few soft-landing jumps are safe and effective well past 40 (Vetrovsky 2019). The front squat keeps the torso upright and works the same muscles with less compression on the knees than a back squat (Gullett 2009).'},
    {r:32,t:'ss',z:'acc',pool:['Bulgarian Split Squat + Single-Leg DB RDL','Lateral Lunge + Kickstand DB RDL','Step-Up + Single-Leg DB RDL'],alt:[['Reverse Lunge'],['DB RDL']],m:[{Quads:1,Glutes:1},{Hamstrings:1,Glutes:.5,'Lower back':.5}],st:'one pair of dumbbells',cue:'Split squat or lunge: drive through the whole foot · RDL: hips square, reach long, feel the hamstring',why:ATH_UNI_WHY+' Lateral lunges train side-to-side movement — the plane gym work usually misses.'},
-   {r:33,t:'ss',tag:'Hamstrings · Groin',pool:['Nordic Negatives + Copenhagen Plank (sec/side)','Swiss-Ball Leg Curl + Copenhagen Plank (sec/side)'],alt:[['Seated Leg Curl'],['Side Plank (sec/side)']],m:[{Hamstrings:1},{Obliques:.5}],st:'a mat and a bench (feet under a pad or a partner for Nordics)',cue:'Nordic: lower as slowly as you can, catch yourself, push back up · Copenhagen: top leg on the bench (knee on it to start), hips high',why:'Nordic curls cut hamstring injuries by about half (van Dyk 2019) and grow the hamstrings at long length; the Copenhagen plank cut groin injuries by 41% (Harøy 2019).'},
-   {r:34,t:'iso',pool:['Single-Leg DB Calf Raise'],m:{Calves:1},cue:'One leg, 2 s pause in the stretch, up fast',why:'Springy calves and Achilles tendons take the load in every jump and sprint.'},
-   condSlotAth()]},
- {id:'upB',grp:1,title:'Upper B — Athletic: Shoulders, Back & Arms',short:'Upper B',lower:false,ath:true,focus:'Power · Shoulders · Back · Arms · Grip',
+   {r:33,t:'ss',tag:'Hamstrings · Groin',pool:['Nordic Negatives + Copenhagen Plank (sec/side)','Swiss-Ball Leg Curl + Copenhagen Plank (sec/side)'],alt:[['Sliding Leg Curl'],['Side Plank (sec/side)','Side Plank with Leg Lift (sec/side)']],m:[{Hamstrings:1},{Obliques:.5}],st:'a mat and a bench (feet under a pad or a partner for Nordics)',cue:'Nordic: lower as slowly as you can, catch yourself, push back up · Copenhagen: top leg on the bench (knee on it to start), hips high',why:'Nordic curls cut hamstring injuries by about half (van Dyk 2019) and grow the hamstrings at long length; the Copenhagen plank cut groin injuries by 41% (Harøy 2019).'},
+   {r:36,t:'ss',tag:'Springs · Abs',pool:['Single-Leg DB Calf Raise + Hanging Knee Raise','Single-Leg DB Calf Raise + Ab-Wheel Rollout'],alt:[['Two-Leg DB Calf Raise','Bent-Knee Single-Leg Calf Raise'],['Body-Saw Plank']],m:[{Calves:1},{Abs:1}],st:'a step or plate under the pull-up bar, or a mat',cue:'Calf: one leg, 2 s pause in the stretch, up fast · Abs: curl the pelvis up (or roll out) without the lower back sagging',why:'Calves and Achilles tendons are the springs in every jump and sprint. Abs that stop the lower back arching keep that spring from leaking.'},
+   condSlotAth(true)]},
+ {id:'upB',grp:1,title:'Upper B — Athletic Shoulders, Back & Arms',short:'Upper B',lower:false,ath:true,focus:'Power · Shoulders · Back · Arms · Grip',
   prep:'band dislocates ×10 · scap pull-ups ×8 · 3 easy reps of your power move',
   work:[
-   {r:30,t:'pwr',pool:['Slam Ball Slam','Med-Ball Rotational Throw','Cable Rotational Punch','Battle Rope Slams'],m:{},cue:'Whole body: hips, trunk, then arms — reset fully',why:ATH_PWR_WHY},
-   {r:31,cap:3,t:'main',pool:['Landmine Press','Standing DB Shoulder Press'],m:{Shoulders:1,Triceps:.5},cue:'Standing or half-kneeling, ribs down, glutes tight; breathe out through the press',why:'Pressing on your feet makes the legs and trunk join in — the way you push in sport. The landmine’s arc suits the shoulder better than a strict overhead barbell press.'},
-   {r:32,t:'ss',z:'acc',pool:['Pull-up + Hanging Knee Raise','Chin-up + Captain’s Chair Leg Raise','Weighted Pull-up + Hanging Knee Raise'],alt:[['Lat Pulldown'],['Dead Bug']],m:[{Back:1,Biceps:.5},{Abs:1}],st:'the pull-up bar for both',cue:'Pull: full hang, pull fast, lower slowly · Abs: curl the pelvis up, no swinging',why:'Pulling your own body is the most athletic back exercise there is, with abs at the same bar while the back rests.'},
-   {r:33,t:'ss',pool:['Weighted Dip + Zottman Curl','Close-Grip Push-up + Hammer Curl'],alt:[['DB Skullcrusher'],['Incline DB Curl']],m:[{Triceps:1,Chest:.5},{Biceps:1}],st:'the dip bars and one pair of dumbbells, or a mat and the dumbbells',cue:'Dip: shoulders down, lean slightly forward, full depth you control · Curl: slow on the way down',why:'Arms trained by moving your body (dips, close-grip push-ups) plus curls that build the forearms and grip — and grip strength tracks with healthy ageing (Celis-Morales 2018).'},
-   {r:34,t:'ss',tag:'Shoulder health',pool:['Face Pull + Bottoms-Up KB Press','Band Pull-Apart + Half-Kneeling 1-Arm DB Press'],alt:[['Cable Y-Raise'],['DB Lateral Raise']],m:[{Shoulders:1,Back:.5},{Shoulders:1,Triceps:.5}],st:'one cable station and a kettlebell, or a band and one dumbbell',cue:'Face pull: pull to the eyes, thumbs back · Bottoms-up press: squeeze the handle hard, slow and steady',why:'Rear delts and the rotator cuff keep the shoulders healthy through all the throwing and pressing; the bottoms-up press trains the shoulder to stay stable under load.'},
-   condSlotAth()]},
- {id:'loB',grp:1,title:'Lower B — Athletic: Hinge & Power',short:'Lower B',lower:true,ath:true,focus:'Hip power · Glutes · Hamstrings · Carries',
+   {r:40,cap:3,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Slam Ball Slam + Landmine Press','DB Push Press (light, fast) + Standing DB Shoulder Press'],alt:[['Battle Rope Slams','DB Snatch (light, fast)','Med-Ball Overhead Throw'],['Half-Kneeling 1-Arm DB Press']],m:[{},{Shoulders:1,Triceps:.5}],st:'a clear bit of floor next to your bar or dumbbells',
+    cue:'A: hard, fast reps — hips, trunk, then arms · 20–30 s · B: standing or half-kneeling, ribs down, glutes tight, press up fast and breathe out · then rest',
+    why:ATH_CON_WHY+'Pressing on your feet makes the legs and trunk join in — the way you push in sport. The landmine’s arc is kind to the shoulder.'},
+   {r:32,t:'ss',z:'acc',pool:['Pull-up + Hanging Knee Raise','Chin-up + Captain’s Chair Leg Raise','Weighted Pull-up + Hanging Knee Raise'],alt:[['Negative Pull-up'],['Dead Bug']],m:[{Back:1,Biceps:.5},{Abs:1}],st:'the pull-up bar for both',cue:'Pull: full hang, pull fast, lower slowly (negative: step up, lower for 3–5 s) · Abs: curl the pelvis up, no swinging',why:'Pulling your own body is the most athletic back exercise there is, with abs at the same bar while the back rests.'},
+   {r:33,t:'ss',tag:'Arms',pool:['Weighted Dip + Zottman Curl','Close-Grip Push-up + DB Curl','Diamond Push-up + Zottman Curl'],alt:[[],['Barbell Curl']],m:[{Triceps:1,Chest:.5},{Biceps:1}],st:'the dip bars and one pair of dumbbells, or a mat and the dumbbells',cue:'Dip or push-up: shoulders down, full depth you control, last set to the last clean rep · Curl: slow on the way down',why:'Triceps built by moving your own body — dips and narrow push-ups grow them as well as bench work when the sets are hard (Kikuchi 2017) — plus curls, because arms only grow with direct work.'},
+   {r:36,t:'ss',tag:'Shoulder health · Grip',pool:['Face Pull + Hammer Curl','Band Pull-Apart + Curl-to-Press'],alt:[['Bent-Over Rear-Delt Raise'],['Cross-Body Hammer Curl']],m:[{Shoulders:1,Back:.5},{Biceps:1}],st:'one cable (or a band) and one pair of dumbbells',cue:'Face pull: pull to the eyes, thumbs back · Hammer curl: squeeze the handles hard, no swinging',why:'Rear delts and the rotator cuff keep the shoulders healthy through all the throwing and pressing. Hammer curls build the forearms and grip — and grip strength tracks with healthy ageing (Celis-Morales 2018).'},
+   condSlotAth(false)]},
+ {id:'loB',grp:1,title:'Lower B — Athletic Hips: Hinge & Carry',short:'Lower B',lower:true,ath:true,focus:'Hip power · Glutes · Hamstrings · Carries',
   prep:'glute bridges ×12 · 10 hip hinges · bird-dog ×6/side · 5 light kettlebell swings',
   work:[
-   {r:30,t:'pwr',pool:['Kettlebell Swing','Broad Jump','Med-Ball Scoop Toss','Light DB Jump Squat'],m:{},cue:'Snap the hips, stand tall, breathe out at the top',why:ATH_PWR_WHY+' The hip snap is the same movement as sprinting and jumping.'},
-   {r:31,t:'main',pool:['Trap-Bar Deadlift','Romanian Deadlift'],m:{Hamstrings:1,Glutes:1,'Lower back':.5},cue:'Brace, push the floor away, breathe out through the hard part',why:'The trap-bar deadlift produced more force, speed and power than the straight-bar deadlift (Swinton 2011), and it is easier on the lower back.'},
-   {r:32,t:'ss',z:'acc',pool:['Reverse Lunge + Single-Leg Hip Thrust','Walking Lunge + B-Stance Hip Thrust','Lateral Lunge + Single-Leg Hip Thrust'],alt:[['Step-Up'],['Smith Hip Thrust']],m:[{Quads:1,Glutes:1},{Glutes:1,Hamstrings:.5}],st:'one pair of dumbbells and one bench',cue:'Lunge: long stride, drive up · Hip thrust: ribs down, full lockout, 1 s squeeze',why:ATH_UNI_WHY},
-   {r:33,t:'ss',pool:['Swiss-Ball Leg Curl + Reverse Nordic','Nordic Negatives + Sissy Squat'],alt:[['Seated Leg Curl'],['Leg Extension']],m:[{Hamstrings:1},{Quads:1}],st:'a mat (and a Swiss ball)',cue:'Ball curl: hips up the whole time · Reverse Nordic / sissy squat: hips straight, lean back only as far as you control',why:'Hamstrings and quads trained at long length with your own body — the muscle-building stretch, plus tougher knees and tendons for landing and changing direction. '+PAIR_WHY},
-   {r:34,t:'core',tag:'Carries · Trunk',pool:['Suitcase Carry (sec/side)','Farmer’s Carry (sec)','Overhead Carry (sec)'],m:{Obliques:1,Abs:.5},cue:'Walk tall, ribs down, no leaning — short laps are fine in a small gym',why:'Carries train grip, trunk and posture together — the most real-life kind of strong. One-sided carries work the obliques hard (McGill 2009).'},
-   condSlotAth()]}];
-COND_ATH.forEach(n=>CONDN.add(n));
+   {r:40,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Kettlebell Swing + Trap-Bar Deadlift','Broad Jump + Romanian Deadlift'],alt:[['Med-Ball Scoop Toss','Light DB Jump Squat','DB Snatch (light, fast)'],['DB RDL']],m:[{},{Hamstrings:1,Glutes:1,'Lower back':.5}],st:'your bar, with a kettlebell or dumbbell (or clear floor) beside it',
+    cue:'A: crisp and fast — snap the hips, stand tall · 20–30 s · B: brace, push the floor away, breathe out through the hard part · then rest',
+    why:ATH_CON_WHY+'Kettlebell swings alone raised maximum and explosive strength in six weeks (Lake & Lauder 2012). The trap-bar deadlift gives more force and power than the straight bar and is easier on the lower back (Swinton 2011).'},
+   {r:32,t:'ss',z:'acc',pool:['Reverse Lunge + Single-Leg Hip Thrust','Walking Lunge + B-Stance Hip Thrust','Lateral Lunge + Single-Leg Hip Thrust'],alt:[['Step-Up'],['Barbell Hip Thrust']],m:[{Quads:1,Glutes:1},{Glutes:1,Hamstrings:.5}],st:'one pair of dumbbells and one bench',cue:'Lunge: long stride, drive up · Hip thrust: ribs down, full lockout, 1 s squeeze',why:ATH_UNI_WHY},
+   {r:33,t:'ss',tag:'Hamstrings · Knees',pool:['Swiss-Ball Leg Curl + Reverse Nordic','Nordic Negatives + Sissy Squat'],alt:[['Sliding Leg Curl'],['Spanish Squat (sec)']],m:[{Hamstrings:1},{Quads:1}],st:'a mat (and a Swiss ball)',cue:'Ball curl: hips up the whole time · Reverse Nordic / sissy squat: hips straight, lean back only as far as you control',why:'Hamstrings and quads trained at long length with your own body — the muscle-building stretch, plus tougher knees and tendons for landing and changing direction. '+PAIR_WHY},
+   {r:34,t:'core',tag:'Carries · Trunk',pool:['Suitcase Carry (sec/side)','Farmer’s Carry (sec)','Overhead Carry (sec)'],m:{Obliques:1,Abs:.5},cue:'Walk tall, ribs down, no leaning — short laps are fine in a small gym',why:ATH_CARRY_WHY},
+   condSlotAth(true)]}];
 /* the athletic rotation keeps the same extras (Athletic and Engine days) */
 const SESSIONS_ATH_ALL=SESSIONS_ATH.concat(SESSIONS.filter(s=>s.extra));
-function brianStyle(){return cfg().style==='ath'?'ath':'hyp'}
-function brianList(){return brianStyle()==='ath'?SESSIONS_ATH_ALL:SESSIONS}
+COND_ATH_UP.concat(COND_ATH_LO,['Kettlebell swings — 15 at the top of each minute','Slam ball + bike — 30 s each, alternate','Shuttle runs — 2×10 m, walk back']).forEach(n=>CONDN.add(n));
 
 /* ============ SESSIONS (Clare) — glutes/legs/arms priority; power for bone + athleticism, abs every session ============ */
 const ROT_HER=['hlo1','hup','hlo2','hup2'];
@@ -495,12 +542,12 @@ const SESSIONS_HER=[
    {r:6,t:'core',pool:['Hanging Knee Raise','Reverse Crunch','Dead Bug'],m:{Abs:1},cue:'Curl the pelvis up, slow down',why:''},
    condSlot(false)]},
  {id:'hath',grp:0,title:'Extra — Athletic Session',short:'Athletic',lower:true,extra:true,focus:'Power · Speed · Agility · Carries',
-  prep:'leg swings ×10/side · 2×20 m skips · 2×5 pogo hops',
+  prep:'leg swings ×10/side · glute bridges ×12 · 2×5 pogo hops',
   work:[
    {t:'pwr',pool:['Skater Hops','Lateral Bound','Pogo Hops'],m:{},cue:'Soft, quiet landings',why:'Landing control and springy ankles — protects knees and keeps bones strong (Watson 2018).'},
    {t:'pwr',pool:['Med-Ball Rotational Throw','Slam Ball Slam','Med-Ball Chest Pass'],m:{},cue:'Turn from the hips',why:'Rotational power and a quick, strong trunk.'},
-   {t:'drill',n:6,pool:['Bike sprints — 10s all-out / 50s easy','Rower sprints — 15s hard / 45s easy','Treadmill incline sprints — 15s / 45s'],m:{},cue:'Short and fast, full recovery',why:'Short sprints build speed and lift VO₂ max with little fatigue.'},
-   {t:'drill',n:3,pool:['Lateral shuffle — 20s','Step-over drill on a bench — 20s','Carioca — 20 m'],m:{},cue:'Quick feet, low hips',why:''},
+   {t:'drill',n:6,pool:['Bike sprints — 10s fast / 50s easy','Rower sprints — 15s hard / 45s easy','Treadmill incline sprints — 15s / 45s'],m:{},cue:'Short and fast, full recovery',why:'Short sprints build speed and lift VO₂ max with little fatigue.'},
+   {t:'drill',n:3,pool:['Jump rope — 20s fast','Fast step-ups on a low step — 20s','Battle rope waves — 20s'],m:{},cue:'Quick and light, then walk it off',why:''},
    {t:'core',pool:['Farmer’s Carry (sec)','Suitcase Carry (sec/side)'],m:{Abs:1},cue:'Walk tall, no leaning',why:'Carries build grip, core and posture together.'}]},
  {id:'heng',grp:0,title:'Extra — Engine (cardio)',short:'Engine',lower:false,extra:true,focus:'Heart · Lungs · Fat burn',
   prep:'5 min easy on the same machine',
@@ -510,7 +557,62 @@ const SESSIONS_HER=[
    {t:'drill',n:1,pool:['Mobility — 8 min'],m:{},cue:'Hip flexor · 90/90 · figure-4 · child’s pose',why:''}]}
 ];
 
-function mySessions(){return prof==='her'?SESSIONS_HER:brianList()}
+/* ============ ATHLETIC STYLE — Clare (same ids as her muscle plan; glutes, legs and arms still lead) ============
+   Jumps are few and soft (bone: Tucker 2015) and vanish on a sore-knee day; knee-friendly quad holds replace deep knee bends
+   in the "knee armour" pair; single-leg work keeps the weaker-leg extra set. */
+const SESSIONS_HER_ATH=[
+ {id:'hlo1',grp:0,title:'Lower A — Athletic Glutes & Hips',short:'Lower A',lower:true,ath:true,focus:'Hip power · Glutes · Hamstrings · Carries',
+  prep:'glute bridges ×12 · 10 hip hinges · monster walks ×10/side · 5 light kettlebell swings',
+  work:[
+   {r:40,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Kettlebell Swing + Barbell Hip Thrust','Broad Jump + Romanian Deadlift','Med-Ball Scoop Toss + Trap-Bar Deadlift'],alt:[['DB Snatch (light, fast)','Slam Ball Slam'],[]],m:[{},{Glutes:1,Hamstrings:.5}],st:'your bar and bench, with a kettlebell or dumbbell (or clear floor) beside them',
+    cue:'A: crisp and fast — snap the hips, stand tall · 20–30 s · B: ribs down, drive through the heels, full lockout, breathe out · then rest',
+    why:ATH_CON_WHY+'Strong, fast hips drive every stride and jump; kettlebell swings alone raised maximum and explosive strength in six weeks (Lake & Lauder 2012).'},
+   {r:32,t:'ss',z:'acc',pool:['Single-Leg DB RDL + Reverse Lunge','Kickstand DB RDL + Lateral Lunge','Single-Leg DB RDL + Step-Up'],alt:[['DB RDL'],['Bulgarian Split Squat']],m:[{Hamstrings:1,Glutes:.5,'Lower back':.5},{Glutes:1,Quads:1}],st:'one pair of dumbbells',cue:'RDL: hips square, reach long, feel the hamstring · Lunge: long stride = more glute, drive through the whole foot',why:ATH_UNI_WHY},
+   {r:33,t:'ss',tag:'Glutes · Groin',pool:['Single-Leg Hip Thrust + Copenhagen Plank (sec/side)','B-Stance Hip Thrust + Side Plank (sec/side)'],alt:[['Single-Leg Glute Bridge'],['Side Plank with Leg Lift (sec/side)']],m:[{Glutes:1,Hamstrings:.5},{Obliques:1}],st:'one bench and a mat',cue:'Hip thrust: ribs down, full lockout, 1 s squeeze · Plank: top leg on the bench (knee on it to start), hips high',why:'One-leg hip thrusts load each glute on its own, so the stronger side can’t take over. The Copenhagen plank cut groin injuries by 41% (Harøy 2019) and steadies the hips and knees.'},
+   {r:34,t:'core',tag:'Carries · Trunk',pool:['Suitcase Carry (sec/side)','Farmer’s Carry (sec)','Overhead Carry (sec)'],m:{Obliques:1,Abs:.5},cue:'Walk tall, ribs down, no leaning — short laps are fine in a small gym',why:ATH_CARRY_WHY},
+   condSlotAth(true)]},
+ {id:'hup',grp:0,title:'Upper A — Athletic Push, Pull & Arms',short:'Upper A',lower:false,ath:true,focus:'Power · Chest · Back · Arms · Rotation',
+  prep:'band pull-aparts ×15 · arm circles · 5 slow push-ups (hands on a bench if needed)',
+  work:[
+   {r:40,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Plyo Push-up + Flat DB Bench Press','Speed DB Bench Press + Alternating DB Bench Press','Med-Ball Chest Pass + Incline DB Press'],m:[{},{Chest:1,Triceps:.5,Shoulders:.5}],st:'one bench and your dumbbells — fast push-ups with hands on the bench, or the speed press with a lighter pair',
+    cue:'A: fast, crisp reps — stop when they slow · 20–30 s · B: lower with control, press up fast, breathe out · then rest',
+    why:ATH_CON_WHY+'Pressing with intent — trying to move the weight fast — builds more strength than slow reps with the same load (González-Badillo 2014).'},
+   {r:32,t:'ss',z:'acc',pool:['Half-Kneeling 1-Arm DB Press + Split-Stance 1-Arm DB Row','Half-Kneeling 1-Arm Cable Press + Half-Kneeling 1-Arm Cable Row'],alt:[['Landmine Press'],['Renegade Row']],m:[{Shoulders:1,Triceps:.5},{Back:1,Biceps:.5}],st:'one bench and one dumbbell, or one cable station',cue:'Press: one knee down, glutes tight, no leaning back · Row: feet split, one hand on the bench, pull to the hip',why:ATH_UNI_WHY},
+   {r:33,t:'ss',tag:'Pull · Push',pool:['Inverted Row + Push-up','Negative Pull-up + Deficit Push-up'],alt:[['Pull-up','Band-Assisted Pull-up'],['Weighted Push-up']],m:[{Back:1,Biceps:.5},{Chest:1,Triceps:.5}],st:'a bar at hip height or the pull-up bar, push-ups on the floor beside it',cue:'Row: body straight, chest to the bar · Negative pull-up: step up to the top, lower for 3–5 s · Push-up: body rigid, hands on a bench until 10 clean reps',why:ATH_BW_WHY+'Slow lowering from the top of the bar is the road to your first full pull-up.'},
+   {r:34,t:'ss',tag:'Arms',pool:['Hammer Curl + Bodyweight Triceps Extension','Zottman Curl + Close-Grip Push-up','DB Curl + Plank Up-Down'],m:[{Biceps:1},{Triceps:1}],st:'one pair of dumbbells and one bench (or a mat)',cue:'Curl: no swinging, slow on the way down · Triceps: hands on a bench, body straight, elbows close to the ribs; last set to the last clean rep',why:'Triceps are two-thirds of the upper arm. Moving your own body trains them hard, and curls add the direct work arms need to firm and shape.'},
+   {r:36,t:'core',tag:'⚡ Rotation · Trunk',pool:['Cable Woodchop','Pallof Press','Half-Kneeling Cable Chop'],m:{Obliques:1,Abs:.5},cue:ROT_CUE,why:ATH_ROT_WHY},
+   condSlotAth(false)]},
+ {id:'hlo2',grp:1,title:'Lower B — Athletic Legs: Squat & Spring',short:'Lower B',lower:true,ath:true,focus:'Jumps · Quads · Glutes · Hamstrings · Knees',
+  prep:'10 bodyweight squats · leg swings ×10/side · lateral lunges ×5/side · 2×5 pogo hops, landing softly',
+  work:[
+   {r:40,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Squat Jump + Goblet Squat','Pogo Hops + Front Squat','Box Jump (step down) + Barbell Back Squat'],alt:[['Light DB Jump Squat','Kettlebell Swing','Slam Ball Slam'],[]],m:[{},{Quads:1,Glutes:.5}],st:'your dumbbell or the squat rack — the explosive reps on the floor beside it',
+    cue:'A: fast and springy — jumps land soft and quiet · 20–30 s · B: down with control, knees over toes, drive up fast, breathe out · then rest',
+    why:ATH_CON_WHY+'A few jumps a day improved hip bone density in women aged 25–50 (Tucker 2015). Sore knee? Tap 🦵 on Today and the jumps are swapped out.'},
+   {r:32,t:'ss',z:'acc',pool:['Bulgarian Split Squat + Kickstand DB RDL','Step-Up + Single-Leg DB RDL','Curtsy Lunge + Kickstand DB RDL'],alt:[['Reverse Lunge','Lateral Lunge'],['DB RDL']],m:[{Quads:1,Glutes:1},{Hamstrings:1,Glutes:.5,'Lower back':.5}],st:'one pair of dumbbells (and a bench or step)',cue:'Split squat, step-up or lunge: drive through the whole foot, slow on the way down · RDL: hips square, reach long',why:ATH_UNI_WHY},
+   {r:33,t:'ss',tag:'Hamstrings · Knee armour',pool:['Swiss-Ball Leg Curl + Spanish Squat (sec)','Nordic Negatives + Wall Sit (sec)'],alt:[['Sliding Leg Curl'],['Banded Terminal Knee Extension']],m:[{Hamstrings:1},{Quads:1}],st:'a mat and a Swiss ball, plus a band round a post (or a wall)',cue:'Curl: hips up the whole time, slow out · Hold: thighs working hard, knees comfortable, keep breathing',why:'Strong hamstrings protect the knee, and Nordic curls halve hamstring injuries (van Dyk 2019). Still quad holds work the front of the thigh without moving the joint under load, and can calm a sore kneecap tendon for a while (Rio 2015, a small study).'},
+   {r:36,t:'ss',tag:'Springs · Abs',pool:['Single-Leg DB Calf Raise + Dead Bug','Single-Leg DB Calf Raise + Reverse Crunch'],alt:[['Two-Leg DB Calf Raise','Bent-Knee Single-Leg Calf Raise'],['Hanging Knee Raise']],m:[{Calves:1},{Abs:1}],st:'a step or plate and a mat',cue:'Calf: one leg, 2 s pause in the stretch, up fast · Abs: lower back stays flat, breathe out hard',why:'Calves and Achilles tendons are the springs in every jump and stride. Abs that hold the ribs down flatten the stomach and protect the back.'},
+   condSlotAth(true)]},
+ {id:'hup2',grp:1,title:'Upper B — Athletic Back, Shoulders & Arms',short:'Upper B',lower:false,ath:true,focus:'Power · Back · Shoulders · Arms · Glutes',
+  prep:'band pull-aparts ×15 · dead hang 2×15 s · glute bridges ×12',
+  work:[
+   {r:40,cap:3,t:'ss',z:'main',con:true,tag:'⚡ Power + strength',pool:['Slam Ball Slam + Standing DB Shoulder Press','DB Push Press (light, fast) + Landmine Press'],alt:[['Battle Rope Slams','Med-Ball Overhead Throw'],['Half-Kneeling 1-Arm DB Press']],m:[{},{Shoulders:1,Triceps:.5}],st:'a clear bit of floor next to your dumbbells or bar',
+    cue:'A: hard, fast reps — hips, trunk, then arms · 20–30 s · B: standing, ribs down, glutes tight, press up fast and breathe out · then rest',
+    why:ATH_CON_WHY+'Pressing on your feet makes the legs and trunk join in, and shapes the shoulders.'},
+   {r:32,t:'ss',z:'acc',pool:['Negative Pull-up + Hanging Knee Raise','Inverted Row + Dead Bug'],alt:[['Pull-up','Chin-up','Band-Assisted Pull-up'],['Reverse Crunch']],m:[{Back:1,Biceps:.5},{Abs:1}],st:'the pull-up bar for both, or a bar at hip height and a mat',cue:'Negative pull-up: step up to the top, lower for 3–5 s · Row: body straight, chest to the bar · Abs: curl the pelvis up, no swinging',why:'Pulling your own body builds the back and arms together, with abs at the same station while the back rests.'},
+   {r:33,t:'ss',tag:'Arms',pool:['Curl-to-Press + Close-Grip Push-up','Hammer Curl + Bodyweight Triceps Extension','Zottman Curl + Plank Up-Down'],m:[{Biceps:1},{Triceps:1}],st:'one pair of dumbbells and one bench (or a mat)',cue:'Curl: no swinging, slow on the way down · Triceps: hands on a bench, body straight, elbows close to the ribs; last set to the last clean rep',why:'Second arm pair of the week — a muscle trained twice a week grows more than one trained once (Schoenfeld 2016).'},
+   {r:34,t:'ss',tag:'Posture · Glutes',pool:['Face Pull + Single-Leg Hip Thrust','Band Pull-Apart + B-Stance Hip Thrust'],alt:[['Bent-Over Rear-Delt Raise'],['Glute Bridge']],m:[{Shoulders:1,Back:.5},{Glutes:1,Hamstrings:.5}],st:'one cable (or a band) and one bench',cue:'Face pull: pull to the eyes, thumbs back · Hip thrust: ribs down, full lockout, 1 s squeeze',why:'Rear delts pull the shoulders back for posture. Glutes get their third session of the week, one leg at a time.'},
+   {r:36,t:'core',tag:'Carries · Grip',pool:['Farmer’s Carry (sec)','Suitcase Carry (sec/side)','Overhead Carry (sec)'],m:{Obliques:1,Abs:.5},cue:'Walk tall, ribs down, no leaning — short laps are fine in a small gym',why:ATH_CARRY_WHY},
+   condSlotAth(false)]}];
+const SESSIONS_HER_ATH_ALL=SESSIONS_HER_ATH.concat(SESSIONS_HER.filter(s=>s.extra));
+const ATHSET=new Set(['Box Squat (to bench)','Goblet Box Squat','Glute Bridge','Wall Sit (sec)','Spanish Squat (sec)','Reverse Lunge']);
+[SESSIONS_ATH,SESSIONS_HER_ATH].forEach(l=>l.forEach(s=>s.work.forEach(w=>{w.pool.forEach(p=>p.split(' + ').forEach(n=>ATHSET.add(n)));(w.alt||[]).forEach(a=>a.forEach(n=>ATHSET.add(n)))})));
+/* Training style per person: 'hyp' muscle (default) or 'ath' athletic */
+function styleOf(pfx){const c=cfg();return((pfx??P())==='her_'?c.styleHer:c.style)==='ath'?'ath':'hyp'}
+function brianStyle(){return styleOf('')}
+function brianList(){return styleOf('')==='ath'?SESSIONS_ATH_ALL:SESSIONS}
+function herList(){return styleOf('her_')==='ath'?SESSIONS_HER_ATH_ALL:SESSIONS_HER}
+
+function mySessions(){return prof==='her'?herList():brianList()}
 function myRot(){return prof==='her'?ROT_HER:ROT}
 const PAIR={upA:'hup',loA:'hlo1',upB:'hup2',loB:'hlo2',eng:'heng',ath:'hath'};
 
@@ -535,28 +637,28 @@ const HOLFULL=[
    {t:'ss',pool:['Hammer Curl + Seated DB Overhead Extension','Incline DB Curl + Close-Grip Push-up'],m:[{Biceps:1},{Triceps:1}],st:'same bench and dumbbells',cue:'Stretch-position arms',why:''},
    {t:'core',pool:['Side Plank (sec/side)','Hanging Knee Raise','Reverse Crunch'],m:{Abs:1},cue:'Core',why:''}]}];
 function findSess(id){return mySessions().find(s=>s.id===id)||HOLFULL.find(s=>s.id===id)}
-function sessOf(sid,pfx){return((pfx??P())==='her_'?SESSIONS_HER:brianList()).find(s=>s.id===sid)||HOLFULL.find(s=>s.id===sid)}
+function sessOf(sid,pfx){return((pfx??P())==='her_'?herList():brianList()).find(s=>s.id===sid)||HOLFULL.find(s=>s.id===sid)}
 function shortT(id,pfx){const s=sessOf(id,pfx)||findSess(id);return s?(s.short||s.title.split(' —')[0]):id==='home'?'Home':id}
 function holNext(){const f=hist().find(x=>x.id==='fbA'||x.id==='fbB');return f&&f.id==='fbA'?'fbB':'fbA'}
 function logHoliday(){pushHist('home',P(),'Holiday circuit');toast('✓ Room circuit logged');go('today')}
 
 /* Exercises that share a slot (same movement pattern) — the best guide for a first attempt on a new variation */
 const MATES={};
-[SESSIONS,SESSIONS_ATH,SESSIONS_HER,HOLFULL].forEach(list=>list.forEach(s=>s.work.forEach(w=>{
+[SESSIONS,SESSIONS_ATH,SESSIONS_HER,SESSIONS_HER_ATH,HOLFULL].forEach(list=>list.forEach(s=>s.work.forEach(w=>{
  const cols=[];w.pool.forEach(p=>p.split(' + ').forEach((pt,j)=>{(cols[j]=cols[j]||[]).push(pt)}));(w.alt||[]).forEach((a,j)=>a.forEach(pt=>{(cols[j]=cols[j]||[]).push(pt)}));
  cols.forEach(col=>col.forEach(a=>{MATES[a]=MATES[a]||new Set();col.forEach(b=>{if(b!==a)MATES[a].add(b)})}));
 })));
 /* Exercise → muscles (weekly volume tracker + strength regions) */
 const EXM={};
-[SESSIONS,SESSIONS_ATH,SESSIONS_HER,HOLFULL].forEach(list=>list.forEach(s=>s.work.forEach(w=>{w.pool.forEach(p=>{
+[SESSIONS,SESSIONS_ATH,SESSIONS_HER,SESSIONS_HER_ATH,HOLFULL].forEach(list=>list.forEach(s=>s.work.forEach(w=>{w.pool.forEach(p=>{
  const parts=p.includes(' + ')?p.split(' + '):[p];
  parts.forEach((pt,j)=>{const m=Array.isArray(w.m)?(w.m[j]||{}):(w.m||{});if(!EXM[pt])EXM[pt]=m});
 });(w.alt||[]).forEach((a,j)=>a.forEach(pt=>{if(!EXM[pt])EXM[pt]=w.m[j]||{}}))})));
 /* the first slot an exercise appears in sets its muscles; these few differ from that slot's default */
 Object.assign(EXM,{'Barbell Hip Thrust':{Glutes:1,Hamstrings:.5},'Cable Pull-Through':{Glutes:1,Hamstrings:.5},
- 'Box Squat (to bench)':{Quads:1,Glutes:.5},'Goblet Box Squat':{Quads:1,Glutes:.5},'Spanish Squat (sec)':{Quads:1},'Wall Sit (sec)':{Quads:1},'Glute Bridge':{Glutes:1,Hamstrings:.5}});
+ 'Box Squat (to bench)':{Quads:1,Glutes:.5},'Goblet Box Squat':{Quads:1,Glutes:.5},'Spanish Squat (sec)':{Quads:1},'Wall Sit (sec)':{Quads:1},'Glute Bridge':{Glutes:1,Hamstrings:.5},'Curl-to-Press':{Biceps:1,Shoulders:.5}});
 /* knee-friendly stand-ins share their slot's history (first attempts scale from the lift they replace) */
-[['Standing DB Shoulder Press','Seated DB Shoulder Press'],['Bent-Over DB Row','1-Arm DB Row'],['Single-Arm DB Bench Press','Flat DB Bench Press'],['Kickstand DB RDL','DB RDL'],['Lateral Lunge','Reverse Lunge'],['Box Squat (to bench)','Barbell or Smith Squat'],['Box Squat (to bench)','Smith Squat'],['Goblet Box Squat','Goblet Squat'],['Reverse Lunge','Bulgarian Split Squat'],['Reverse Lunge','Walking Lunge']].forEach(([a,b])=>{(MATES[a]=MATES[a]||new Set()).add(b);(MATES[b]=MATES[b]||new Set()).add(a)});
+[['Barbell Back Squat','Barbell or Smith Squat'],['Alternating DB Bench Press','Flat DB Bench Press'],['Barbell Curl','EZ-Bar Curl'],['Cross-Body Hammer Curl','Hammer Curl'],['Split-Stance 1-Arm DB Row','1-Arm DB Row'],['Standing DB Shoulder Press','Seated DB Shoulder Press'],['Bent-Over DB Row','1-Arm DB Row'],['Single-Arm DB Bench Press','Flat DB Bench Press'],['Kickstand DB RDL','DB RDL'],['Lateral Lunge','Reverse Lunge'],['Box Squat (to bench)','Barbell or Smith Squat'],['Box Squat (to bench)','Smith Squat'],['Goblet Box Squat','Goblet Squat'],['Reverse Lunge','Bulgarian Split Squat'],['Reverse Lunge','Walking Lunge']].forEach(([a,b])=>{(MATES[a]=MATES[a]||new Set()).add(b);(MATES[b]=MATES[b]||new Set()).add(a)});
 
 /* ============ EQUIPMENT LIBRARY — how each lift is loaded + a starting-strength estimate ============
    eq: bb barbell/plate-loaded (total kg) · db dumbbell (kg per hand) · one = one dumbbell held in both hands ·
@@ -597,23 +699,26 @@ const EQ={
  'Landmine Rotation':['bb',.25],'Lateral Lunge':['db',.18],'Kickstand DB RDL':['db',.36],'Copenhagen Plank (sec/side)':['t'],'Single-Leg DB Calf Raise':['db',.25],
  'Single-Leg Hip Thrust':['bw'],'Zottman Curl':['db',.12],
  'Renegade Row':['db',.22],'Bent-Over DB Row':['db',.36],'Weighted Dip':['bw'],'Swiss-Ball Leg Curl':['bw'],'Standing DB Shoulder Press':['db',.22],'Bottoms-Up KB Press':['db',.1],'Half-Kneeling 1-Arm DB Press':['db',.2],
+ 'Alternating DB Bench Press':['db',.34],'Split-Stance 1-Arm DB Row':['db',.38],'Staggered-Stance 1-Arm Cable Press':['mc',.3],'Standing 1-Arm Cable Row':['mc',.38],'Feet-Elevated Push-up':['bw'],'Archer Push-up':['bw'],'Diamond Push-up':['bw'],
+ 'Half-Kneeling Cable Chop':['mc',.2],'Sliding Leg Curl':['bw'],'Bodyweight Triceps Extension':['bw'],'Barbell Back Squat':['bb',1.2],'Negative Pull-up':['bw'],'Band-Assisted Pull-up':['bw'],'Two-Leg DB Calf Raise':['db',.3],'Bent-Knee Single-Leg Calf Raise':['db',.2],'Side Plank with Leg Lift (sec/side)':['t'],'Single-Leg Glute Bridge':['bw'],'Banded Terminal Knee Extension':['bw'],'Barbell Curl':['bb',.38],'Cross-Body Hammer Curl':['db',.16],'Plank Up-Down':['bw'],'Curl-to-Press':['db',.13],'DB Snatch (light, fast)':['pwr'],
  'DB Goblet Squat':['one',.4],'Box Squat (to bench)':['bb',.95],'Goblet Box Squat':['one',.35],'Spanish Squat (sec)':['t'],'Wall Sit (sec)':['t'],'Glute Bridge':['bw'],'Push-up (elevate feet if easy)':['bw'],'Pike Push-up':['bw'],'Band Pulldown':['bw'],'DB Walking Lunge':['db',.22]};
 /* What to grab for power drills */
-const PWRTIP={'Kettlebell Swing':['Kettlebell 20–24 kg · 8–10 swings','Kettlebell 12–16 kg · 8–10 swings'],'Box Jump (step down)':['Box 50–60 cm','Box 40–50 cm'],
- 'Broad Jump':['Jump far, land soft, walk back','Jump far, land soft, walk back'],'Pogo Hops':['10 quick, bouncy hops','10 quick, bouncy hops'],
- 'Med-Ball Scoop Toss':['Med ball 4–6 kg','Med ball 3–4 kg'],'Lateral Bound':['4 bounds each side','4 smaller bounds each side'],'Skater Hops':['5 each side','5 each side'],
- 'Med-Ball Rotational Throw':['Med ball 4–6 kg · 5 each side','Med ball 3–4 kg · 5 each side'],'Slam Ball Slam':['Slam ball 6–10 kg','Slam ball 4–6 kg'],'Med-Ball Chest Pass':['Med ball 4–6 kg','Med ball 3–4 kg'],
+const PWRTIP={'Kettlebell Swing':['Kettlebell 20–24 kg · 6–8 crisp swings','Kettlebell 12–16 kg · 6–8 crisp swings'],'Box Jump (step down)':['Box 50–60 cm · 4 jumps, step down','Box 30–40 cm · 4 jumps, step down'],
+ 'Broad Jump':['4 jumps — far, land soft, walk back','4 jumps — far, land soft, walk back'],'Pogo Hops':['10 quick, bouncy hops','10 quick, bouncy hops'],
+ 'Med-Ball Scoop Toss':['Med ball 4–6 kg · 5 throws','Med ball 3–4 kg · 5 throws'],'Lateral Bound':['4 bounds each side','4 smaller bounds each side'],'Skater Hops':['5 each side','5 each side'],
+ 'Med-Ball Rotational Throw':['Med ball 4–6 kg · 5 each side','Med ball 3–4 kg · 5 each side'],'Slam Ball Slam':['Slam ball 6–10 kg · 5 hard slams','Slam ball 4–6 kg · 5 hard slams'],'Med-Ball Chest Pass':['Med ball 4–6 kg · 5 passes','Med ball 3–4 kg · 5 passes'],
  'Plyo Push-up':['5 fast push-ups, hands leave the floor (hands on a bench if easier)','5 fast push-ups, hands on a bench'],'Squat Jump':['5 jumps, land soft, reset each rep','5 jumps, land soft, reset each rep'],
  'Med-Ball Overhead Throw':['Med ball 3–5 kg · throw at the wall or floor · 5 reps','Med ball 2–3 kg · 5 reps'],
  'Speed DB Bench Press':['Light dumbbells (about half your working weight) · 5 reps, press as fast as you can','Light dumbbells · 5 fast reps'],
  'DB Push Press (light, fast)':['Light dumbbells (8–12 kg) · dip and drive · 5 reps','Light dumbbells (4–6 kg) · 5 reps'],
  'Cable Rotational Punch':['Cable at chest height · turn from the hips and punch fast · 5 each side','Light cable · 5 each side'],
  'Battle Rope Slams':['Battle ropes · 10 s of big, fast slams','Battle ropes · 10 s of fast slams'],
- 'Light DB Jump Squat':['Dumbbells 5–8 kg · 5 jumps, land soft','Dumbbells 2–4 kg · 5 jumps, land soft']};
+ 'Light DB Jump Squat':['Dumbbells 5–8 kg · 5 jumps, land soft','Dumbbells 2–4 kg · 5 jumps, land soft'],
+ 'DB Snatch (light, fast)':['One dumbbell 10–14 kg · floor to overhead in one move · 4 each side','One dumbbell 5–7 kg · floor to overhead in one move · 4 each side']};
 /* No med ball or slam ball at your gym (More → Settings): ball moves give way to ball-free ones that train the same power */
 const BALL_SUB={'Med-Ball Chest Pass':['Plyo Push-up','Speed DB Bench Press'],'Med-Ball Overhead Throw':['DB Push Press (light, fast)','Plyo Push-up'],
  'Med-Ball Rotational Throw':['Cable Rotational Punch','Battle Rope Slams'],'Med-Ball Scoop Toss':['Kettlebell Swing','Light DB Jump Squat','Broad Jump'],
- 'Slam Ball Slam':['Battle Rope Slams','Kettlebell Swing','DB Push Press (light, fast)']};
+ 'Slam Ball Slam':['DB Push Press (light, fast)','Kettlebell Swing','Battle Rope Slams']}; /* portable stand-ins first: they work beside any bar or bench */
 function noBall(name){const c=cfg();return(/^Med-Ball/.test(name)&&c.medBall==='no')||(/^Slam Ball/.test(name)&&c.slamBall==='no')}
 function ballPrep(prep){const c=cfg();if(c.medBall!=='no'&&c.slamBall!=='no')return prep;
  return prep.replace(/2×5 explosive med-ball chest passes \(or fast push-ups\)/,'2×5 fast push-ups').replace(/2×5 slam-ball slams or med-ball overhead throws/,'2×5 light, fast dumbbell push presses').replace(/2×5 med-ball chest passes/,'2×5 fast push-ups')}
@@ -673,10 +778,10 @@ const KNEE_SUB={
  'Front Squat':['Box Squat (to bench)','Leg Press'],'Barbell or Smith Squat':['Box Squat (to bench)','Leg Press'],'Hack Squat':['Leg Press','Box Squat (to bench)'],'Smith Squat':['Leg Press','Box Squat (to bench)'],
  'Goblet Squat':['Goblet Box Squat','Leg Press'],'DB Goblet Squat':['Goblet Box Squat','Leg Press'],'Step-Up':['Reverse Lunge','Glute Bridge'],
  'Lateral Bound':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Skater Hops':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],
- 'Light DB Jump Squat':['Battle Rope Slams','Cable Rotational Punch'],'Squat Jump':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Box Jump (step down)':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Lateral Lunge':['Reverse Lunge','Glute Bridge'],
+ 'Light DB Jump Squat':['Kettlebell Swing','DB Push Press (light, fast)','Battle Rope Slams'],'Barbell Back Squat':['Box Squat (to bench)','Goblet Box Squat'],'Squat Jump':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Box Jump (step down)':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Lateral Lunge':['Reverse Lunge','Glute Bridge'],
  'Broad Jump':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],'Pogo Hops':['Slam Ball Slam','Med-Ball Chest Pass','Med-Ball Rotational Throw'],
- 'Lateral shuffle — 20s':['Bike — 20 s fast / 40 s easy'],'Carioca — 20 m':['Bike — 20 s fast / 40 s easy'],'Step-over drill on a bench — 20s':['Bike — 20 s fast / 40 s easy'],
- 'Shuttle runs — 2×10 m, walk back':['Rower intervals — 1 min hard / 1 min easy'],'Treadmill incline sprints — 15s / 45s':['Bike sprints — 10s all-out / 50s easy'],'Stair climber — 20 min':['Zone 2 — 30 min','Incline treadmill — 25 min']};
+ 'Jump rope — 20s fast':['Battle rope waves — 20s','Bike — 20 s fast / 40 s easy'],'Fast step-ups on a low step — 20s':['Battle rope waves — 20s','Bike — 20 s fast / 40 s easy'],
+ 'Treadmill incline sprints — 15s / 45s':['Bike sprints — 10s fast / 50s easy'],'Stair climber — 20 min':['Zone 2 — 30 min','Incline treadmill — 25 min']};
 const KNEE_CUE='Knee: discomfort up to 3/10 that has settled by the next morning is fine (pain-monitoring rule, Silbernagel 2007). Sharper pain, or swelling → 🔀 swap it, or tap 🦵 Knee sore on Today.';
 /* knee-dominant = the quads do the work (squats, lunges, leg press, extensions) */
 function kneeHeavy(name){const m=EXM[name]||{};return(m.Quads||0)>=.5}
@@ -685,7 +790,7 @@ function kneePrep(prep,pfx){
  if(!kneeSore(pfx))return prep;
  return prep.replace(/(2×5 )?(squat jumps|pogo hops)[^·]*?(, (landing softly|soft landings)[^·]*)?(?=$| ·)/g,'2×30 s wall sit (no jumps today)').replace(/10 (bodyweight )?squats/,'10 box squats to a bench').replace(/2×20 m skips · /,'');
 }
-const UNI=new Set(['Lateral Lunge','Kickstand DB RDL','Single-Leg Hip Thrust','Single-Leg DB Calf Raise','Bulgarian Split Squat','Walking Lunge','Reverse Lunge','Deficit Reverse Lunge','Curtsy Lunge','Step-Up','Single-Leg Press','Single-Leg DB RDL','B-Stance Hip Thrust','Smith Reverse Lunge','DB Walking Lunge','Cable Kickback','Cable Hip Abduction','Glute Kickback Machine']);
+const UNI=new Set(['Single-Leg Glute Bridge','Bent-Knee Single-Leg Calf Raise','Lateral Lunge','Kickstand DB RDL','Single-Leg Hip Thrust','Single-Leg DB Calf Raise','Bulgarian Split Squat','Walking Lunge','Reverse Lunge','Deficit Reverse Lunge','Curtsy Lunge','Step-Up','Single-Leg Press','Single-Leg DB RDL','B-Stance Hip Thrust','Smith Reverse Lunge','DB Walking Lunge','Cable Kickback','Cable Hip Abduction','Glute Kickback Machine']);
 const SIDE={L:'left',R:'right'};
 function legTests(pfx){const b=benchAll(pfx),L=b.legL||[],R=b.legR||[];return L.filter(x=>R.some(y=>y.d===x.d)).map(x=>({d:x.d,L:x.v,R:R.find(y=>y.d===x.d).v})).sort((a,b)=>a.d<b.d?1:-1)}
 function legGap(t){const hi=Math.max(t.L,t.R);return hi>0?Math.round(100*Math.abs(t.L-t.R)/hi):0}
@@ -780,6 +885,8 @@ function autoComplete(pfx){
 function finishSession(sid,both){
  const d=todayKey(),pfx=P(),fresh=!hasHist(sid,pfx,d);
  if(both===2)both=actCount(PAIR[sid]||sid,'her_',d)>0; /* bottom bar: Clare only if she logged sets */
+ /* a finisher timer still running for a session being saved: what was done so far is logged, never thrown away */
+ if(IV&&((IV.sid===sid&&IV.pfx===pfx)||(both&&IV.pfx==='her_'&&IV.sid===(PAIR[sid]||sid))))ivSettle(false);
  if(fresh)insertHist(sid,pfx,d);
  if(both){const hs=PAIR[sid]||sid;if(!hasHist(hs,'her_',d))insertHist(hs,'her_',d)}
  S.set(pfx+'jd',{sid,d,both:!!both});stopTimer();
@@ -807,7 +914,7 @@ function sessStats(sid,pfx,d){
 }
 /* Weekly volume: planned (programme) vs done (logged sets) per muscle */
 function plannedVol(pfx){
- const list=(pfx==='her_'?SESSIONS_HER:brianList()).filter(s=>!s.extra),out={};
+ const list=(pfx==='her_'?herList():brianList()).filter(s=>!s.extra),out={};
  list.forEach(s=>{const z=ZONES[dayType(s.id,pfx)];s.work.forEach(w=>{const zt=z[w.z||w.t],n=zt?Math.min(w.cap||9,zt.sets)-(isConsol()?1:0):0,ms=Array.isArray(w.m)?w.m:[w.m||{}];ms.forEach(m=>Object.keys(m).forEach(k=>out[k]=(out[k]||0)+n*m[k]))})});
  return out;
 }
@@ -925,10 +1032,13 @@ function planFor(sess,pfx){
   return{t,base,setAdj,loadF,rirAdj,notes,rd};
  });
 }
+/* the weaker leg's extra set goes on the first two single-leg lifts of a session — enough to close a gap without stretching the hour */
+const uniEq=n=>UNI.has(n)&&['bb','db','one','mc','bw','t'].includes(eqOf(n).eq);
+function uniOn(name,sess,pfx){if(!UNI.has(name))return false;return sessPicks(sess,pfx).flat().filter(uniEq).indexOf(name)<2}
 /* adds the weaker-leg extra set and the stretch half-reps cue on top of the base prescription */
 function presc(name,slot,sess,pfx,plan){
  pfx=pfx??P();const p=presc0(name,slot,sess,pfx,plan);
- const w=UNI.has(name)?weakLeg(pfx):'';
+ const w=uniOn(name,sess,pfx)?weakLeg(pfx):'';
  if(w&&['load','bw','t'].includes(p.kind)){p.sets++;p.uni=w;if(p.stamp){p.stamp.sets=p.sets;p.stamp.uni=1}}
  /* lengthened partials: a few half reps in the stretched position after the last full rep — at least as good for growth as full reps alone (Wolf 2023) */
  if(p.kind==='load'&&p.dt==='P'&&(slot.t==='iso'||(slot.t==='ss'&&!slot.z))&&['mc','db'].includes(p.eq)&&!HOLD.has(name))p.part=true;
@@ -939,11 +1049,11 @@ function presc0(name,slot,sess,pfx,plan){
  const z=zoneOf(slot.z||slot.t,plan.t,name),ei=eqOf(name),step=stepFor(name); /* slot.z: a pair of big lifts uses the accessory reps and rests */
  const sets=Math.max(1,slot.t==='drill'?(slot.n||1):slot.t==='cond'?1:Math.min(slot.cap||9,z.sets)+plan.setAdj);
  const rir=z.rir==null?null:z.rir+plan.rirAdj;
- const rest=(slot.t==='main'&&sess.lower&&z.rsL)?z.rsL:z.rs;
+ const rest=((slot.t==='main'||slot.z==='main')&&sess.lower&&z.rsL)?z.rsL:z.rs; /* the heavy half of a power + strength pair rests like a main lift */
  const out={name,t:slot.t,dt:plan.t,sets,lo:z.lo,hi:z.hi,rir,rest,eq:ei.eq,step,sec:!!z.sec,w:'',tr:''};
  if(slot.t==='drill')return Object.assign(out,{kind:'drill'});
- if(slot.t==='cond')return Object.assign(out,{kind:'cond',min:condMin(sess,sess.work.indexOf(slot),pfx),easy:plan.rd.st==='a'||plan.rd.st==='r'||isConsol()});
- if(ei.eq==='pwr'||slot.t==='pwr')return Object.assign(out,{kind:'pwr',tip:(PWRTIP[name]||[])[pfx==='her_'?1:0]||''});
+ if(slot.t==='cond'){const easy=plan.rd.st==='a'||plan.rd.st==='r'||isConsol(),cm=condMin(sess,sess.work.indexOf(slot),pfx);return Object.assign(out,{kind:'cond',min:easy&&slot.fill?Math.min(cm,12):cm,easy})} /* an easy day never gets the longest block */
+ if(ei.eq==='pwr'||slot.t==='pwr')return Object.assign(out,{kind:'pwr',lo:PWRZ.lo,hi:PWRZ.hi,rir:null,rest:slot.t==='pwr'?rest:PWRZ.rs,tip:(PWRTIP[name]||[])[pfx==='her_'?1:0]||''});
  const rec=lastRecord(name,pfx),reps=rec?rec.sets.filter(s=>s&&parseFloat(s.r)>0).map(s=>parseFloat(s.r)):[];
  const maxW=rec?Math.max(0,...rec.sets.map(s=>parseFloat(s&&s.w)||0)):0;
  if(ei.eq==='bw'){
@@ -1334,7 +1444,8 @@ function cardioGoal(pfx){const her=(pfx??P())==='her_',c=cfg(),v=+(her?c.cardioG
 /* The cardio block inside a session logs itself when ticked (one entry per session per day) */
 function condSync(name,pfx,sid,on,min,d){
  d=d||todayKey();const c=S.get(pfx+'clog',[]).filter(x=>!(x.a===sid&&x.d===d));
- if(on){const e={t:String(name).split(' — ')[0],min,rpe:'in session',d,a:sid};let i=c.findIndex(x=>x.d<=d);if(i<0)i=c.length;c.splice(i,0,e)}
+ if(on){const e={t:String(name).split(' — ')[0],min,rpe:'in session',d,a:sid};let i=c.findIndex(x=>x.d<=d);if(i<0)i=c.length;c.splice(i,0,e);
+  const ss=sessOf(sid,pfx);if(ss&&FIN[name]&&ss.work.some(w=>w.fresh))S.set(pfx+'lastfin'+(ss.lower?'L':'U'),{n:name,d})} /* so the next visit gets a different finisher */
  S.set(pfx+'clog',c.slice(0,200));MEMO={};
 }
 /* the cardio block of a session is "done" when its entry exists — not by exercise name, which two sessions can share */
@@ -1349,6 +1460,72 @@ function cardioCard(){
  <select id="cdR" style="max-width:95px">${[5,6,7,8,9,10].map(r=>`<option>RPE ${r}</option>`).join('')}</select></div>
  <div style="margin-top:8px"><button class="btn2" onclick="addCardio()">✓ Log it</button> <span class="dim small">${weekCardio()} of ${cardioGoal()} min this week</span></div>
  ${clog().slice(0,8).map((x,i)=>`<div class="fentry"><span class="small dim">${fmtD(x.d)} — ${esc(x.t)} · ${x.min} min</span>${x.a&&x.d===todayKey()?'<span class="dim small">in session</span>':`<button class="btn3" aria-label="Remove" onclick="delCardio(${i})">×</button>`}</div>`).join('')}</div>`;
+}
+
+/* ============ INTERVAL TIMER — runs the cardio finisher ============
+   ▶ on the cardio card. The header pill shows GO / EASY, the move, the round and the countdown, with a beep at every change.
+   It works from the clock (not from counting ticks), so a locked or backgrounded phone catches up when you look again.
+   When the last interval ends the block ticks itself and the minutes are logged. */
+let IV=null,ivInt=null;
+/* rounds that fit the block when it ends on the last work interval */
+function ivRounds(f,min){return Math.max(1,Math.floor((Math.max(60,Math.round(min*60))+f.r)/(f.w+f.r)))}
+function ivSeq(name,min,easy){
+ const f=FIN[name],tot=Math.max(60,Math.round(min*60));
+ if(!f||(easy&&!f.mv))return[{k:'w',s:tot,lab:easy?'Easy pace':String(name).split(' — ')[0]}];
+ const n=ivRounds(f,min),mv=f.mv||[],seq=[{k:'p',s:5,lab:'Get ready'}];
+ for(let i=0;i<n;i++){seq.push({k:'w',s:f.w,lab:mv.length?mv[i%mv.length]:'Go',n:i+1,of:n});seq.push({k:'r',s:f.r,lab:i<n-1&&mv.length>1?'Next: '+mv[(i+1)%mv.length]:'Easy',n:i+1,of:n})}
+ seq.pop(); /* it ends on the last work interval */
+ return seq;
+}
+function ivStart(uid,sid,pfx,name,min,easy){
+ try{unlockAudio()}catch(e){}if(IV)ivSettle(true);stopTimer();
+ const seq=ivSeq(name,min,easy);
+ IV={uid,sid,pfx,name,min,seq,t0:Date.now(),i:-1,d:todayKey()};S.set('iv',{uid,sid,pfx,name,min,easy:easy?1:0,t0:IV.t0,d:IV.d});
+ clearInterval(ivInt);ivInt=setInterval(ivTick,250);render();ivTick();
+}
+/* where the clock says we are: {i, left (s), ph} — null once the last interval has ended */
+function ivAt(){
+ if(!IV)return null;let a=0;const t=(Date.now()-IV.t0)/1000;
+ for(let i=0;i<IV.seq.length;i++){const ph=IV.seq[i];if(t<a+ph.s)return{i,left:a+ph.s-t,ph};a+=ph.s}
+ return null;
+}
+function ivLine(){
+ const c=ivAt();if(!c)return '';const ph=c.ph;
+ return ph.k==='p'?'Get ready…':`<b style="color:var(--${ph.k==='w'?'grn':'amb'})">${ph.k==='w'?'GO':'EASY'}</b> ${esc(ph.lab)}${ph.of?` · round ${ph.n}/${ph.of}`:''}`;
+}
+function ivTick(){
+ if(!IV)return;const c=ivAt();
+ if(!c){ivDone();return}
+ const t=el('timer'),ph=c.ph,left=Math.ceil(c.left);
+ if(c.i!==IV.i){IV.i=c.i;if(ph.k==='w')tone([988,1319]);else if(ph.k==='r')tone([523]);
+  t.classList.remove('hide','go');t.classList.add('iv');t.classList.toggle('work',ph.k==='w');
+  el('timerLab').textContent=(ph.k==='w'?'GO':ph.k==='r'?'EASY':'READY')+(ph.of?' '+ph.n+'/'+ph.of:'')+(ph.k==='w'&&ph.lab!=='Go'?' · '+ph.lab:'');
+  el('timerSkip').textContent='Stop';
+  const l=el('ivl_'+IV.uid);if(l)l.innerHTML=ivLine()}
+ el('timerBox').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+ const f=el('timerFill');if(f)f.style.width=Math.max(0,Math.min(100,100*c.left/ph.s))+'%';
+}
+/* Safari reloaded the page mid-finisher (common on iPhone after switching apps): carry on from where the clock says we are */
+function ivResume(){
+ const v=S.get('iv',null);if(!v||IV)return;
+ const seq=ivSeq(v.name,v.min,v.easy),late=(Date.now()-v.t0)/1000-seq.reduce((a,x)=>a+x.s,0);
+ if(v.d!==todayKey()||late>120||!sessOf(v.sid,v.pfx)){S.set('iv',null);return} /* long over: the tick is left to you */
+ IV=Object.assign({},v,{seq,i:-1});clearInterval(ivInt);ivInt=setInterval(ivTick,250);
+}
+function ivClear(){
+ IV=null;clearInterval(ivInt);try{if(S.get('iv',null))S.set('iv',null)}catch(e){}const t=el('timer');if(t){t.classList.add('hide');t.classList.remove('iv','work')}
+ const lab=el('timerLab'),sk=el('timerSkip');if(lab)lab.textContent='Rest';if(sk)sk.textContent='Skip';
+}
+/* a timer that is stopped, replaced by another or cut short by Finish: 3 minutes or more still counts, as what was really done */
+function ivSettle(ask){
+ const v=IV;if(!v)return;const m=Math.min(v.min,Math.round(((Date.now()-v.t0)/1000-(v.seq[0].k==='p'?v.seq[0].s:0))/60));ivClear();
+ if(m>=3&&v.d===todayKey()&&!condDone(v.sid,v.pfx)&&(!ask||confirm('Log the '+m+' min you did?'))){condSync(v.name,v.pfx,v.sid,true,m);saveSet(v.name,0,'ok',1,v.pfx,v.sid);toast('✓ '+m+' min of cardio logged')}
+}
+function ivStop(){ivSettle(true);render()}
+function ivDone(){
+ const v=IV;ivClear();if(!v)return;beep();
+ if(v.d===todayKey()&&!condDone(v.sid,v.pfx)){condSync(v.name,v.pfx,v.sid,true,v.min);saveSet(v.name,0,'ok',1,v.pfx,v.sid)}
+ render();toast('✓ Finisher done — '+v.min+' min of cardio logged');
 }
 /* ============ HOME FALLBACK ============ */
 const HOMEOPTS=[
@@ -1368,6 +1545,7 @@ const PROGRESSION=[
  ['Missed or swapped a day','Nothing is skipped: the session you’ve gone longest without is always next.'],
  ['Morning check-in','Three taps. A rough morning (or drinks last night) makes the session lighter automatically.'],
  ['Hybrid sessions','One heavy main lift with full rest, then the other lifts in back-to-back pairs, then a cardio block sized to fill your hour. Same muscle growth as doing everything separately (Iversen 2021), with far more fitness and calorie burn.'],
+ ['Athletic style','The ⚡ switch on Today, one per person. Power fades earlier and faster than strength with age (Reid & Fielding 2012), and moving loads fast is what trains it (Balachandran 2022). An explosive move paired with a heavy lift improves athletic performance (Cormier 2020). Free weights build as much muscle as machines (Haugen 2023), and hard push-ups match the bench press (Kikuchi 2017). The heavy lifts keep the 6-rep floor and 2 reps in reserve. The finisher has its own ▶ timer and changes every visit; 🔀 on any card picks another exercise.'],
  ['Cardio counts','Each gym session counts its 5-minute warm-up walk plus the cardio block you tick. Walks and anything you log on Home add to the weekly total.'],
  ['Size needs food','Arms and chest grow slowly in a calorie deficit — that is physics, not the programme. If size matters more than the waist for a while, switch to Lean build (More → Goal) for 8–12 weeks, keep protein high, and expect about +0.5 cm on the arm every 2–3 months.']];
 /* ============ YOUR DAY — supplements, herbs & teas, anchored to wake time ============ */
@@ -1562,8 +1740,8 @@ function freshCard(){
  <p class="small">${sa?'This Home Screen app keeps its own data. Your history is in Safari: open Safari → More → <b>Save backup file</b>, then come back here → More → <b>Restore from file</b>. After that, use only this icon.':'Used the app before? Your data is in another copy — the Home Screen icon, Safari and Chrome each keep their own. Open the one you used before → More → <b>Save backup file</b>, then here: More → <b>Restore from file</b>.'}</p>
  <div class="row" style="margin-top:8px"><button class="btn2" onclick="go('more')">Restore a backup</button><button class="btn2" onclick="S.set('freshOk',true);render()">I’m starting fresh</button></div></div>`;
 }
-/* Muscle | Athletic switch on the main screen (Brian) */
-function styleToggle(){const st=brianStyle();return `<div style="margin-bottom:10px">${Object.keys(STYLES).map(k=>`<span class="chip ${st===k?'on':''}" onclick="setStyle('${k}')">${STYLES[k][0]}</span>`).join('')}</div>`}
+/* Muscle | Athletic switch on the main screen (each person has their own) */
+function styleToggle(){const st=styleOf(P());return `<div style="margin-bottom:10px">${Object.keys(STYLES).map(k=>`<span class="chip ${st===k?'on':''}" onclick="setStyle('${k}')">${STYLES[k][0]}</span>`).join('')}</div>`}
 function todayView(){
  const pfx=P(),tk=todayKey(),off=offOn(tk,pfx),nx=nextSession(),nxS=sessOf(nx.id),plan=planFor(nxS,pfx),dt=DAYTYPE[plan.t];
  const newCycle=cfg().start&&cycleNum()>1&&progDays()%84<7;
@@ -1585,7 +1763,7 @@ function todayView(){
   <div style="height:8px"></div><button class="btn2" style="width:100%" onclick="finishSession('${prog}',0)">✓ Finished — save it</button></div>`;
  }else if(off){hero=offHero(off)}
  else{
-  hero=`<div class="card hero">${prof==='her'?'':styleToggle()}<div class="eyebrow">${dt.ic} ${dt.n} · ≈ ${estMin(nxS,pfx)} min${isConsol()?' · light week':''}</div>
+  hero=`<div class="card hero">${styleToggle()}<div class="eyebrow">${dt.ic} ${dt.n} · ≈ ${estMin(nxS,pfx)} min${isConsol()?' · light week':''}</div>
   <div class="big">${esc(nxS.title)}</div>
   ${nx.note?`<p class="small" style="color:var(--amb)">${nx.note}</p>`:''}
   <button class="btn ${prof==='her'?'pinkbg':''}" style="margin-top:10px" onclick="openSess('${nx.id}')">Start →</button>
@@ -1617,6 +1795,15 @@ function halfPool(ex,j){if(nParts(ex)<2)return ex.pool;const out=[];ex.pool.forE
 /* a slot keeps its own number (r) when the session layout changes, so your current picks and swaps survive updates */
 const rk=(ex,i)=>ex.r??i;
 function partKey(sid,i,j,pfx){const s=sessOf(sid,pfx);return swKey(sid,rk(s.work[i],i),pfx)+'_'+j}
+/* a swap of the finisher lasts for today only — tomorrow it rotates again */
+function ovGet(sess,i,j,pfx){const v=S.get(partKey(sess.id,i,j,pfx),null);if(!sess.work[i].fresh)return typeof v==='string'?v:null;return v&&typeof v==='object'&&v.d===todayKey()?v.n:null}
+function ovSet(sid,i,j,val,pfx){const s=sessOf(sid,pfx);S.set(partKey(sid,i,j,pfx),s.work[i].fresh?{d:todayKey(),n:val}:val)}
+/* may this finisher run today? Not gear the session already used, not a slam ball the gym lacks, nothing knee-heavy on a sore-knee day */
+function finFree(sess,i,picks,pfx){const gear=new Set();picks.forEach((row,x)=>{if(x!==i)row.forEach(n=>{if(GEAR[n])gear.add(GEAR[n])})});return n=>finOk(n,pfx)&&!((FIN[n]||{}).g||[]).some(g=>gear.has(g))}
+/* sore-knee day: the knee-friendly stand-ins of a card's lifts are extra choices (athletic style: athletic ones only) */
+function kneeAlts(sess,i,j,pfx){
+ if(!kneeSore(pfx))return[];const out=[];
+ halfPool(sess.work[i],j).forEach(n=>(KNEE_SUB[n]||[]).forEach(a=>{if(!out.includes(a)&&!KNEE_SUB[a]&&!noBall(a)&&(!sess.ath||ATHSET.has(a)))out.push(a)}));return out}
 function nextFree(pool,c,used){const k=pool.indexOf(c);for(let n=1;n<=pool.length;n++){const alt=pool[(k+n)%pool.length];if(!used.has(alt))return alt}return c}
 function sessPicks(sess,pfx){
  pfx=pfx??P();const v=cfg().variety||'med',vis=visits(sess,pfx);
@@ -1624,13 +1811,13 @@ function sessPicks(sess,pfx){
  const used=new Set(),out=[],pinned=new Set();
  /* 1. the rotation's defaults (or a whole-slot choice saved before v6.4), stepping past anything already in the session */
  sess.work.forEach((ex,i)=>{
-  const n=nParts(ex),k=rk(ex,i),legacy=S.get(swKey(sess.id,k,pfx),null),base=(legacy&&ex.pool.includes(legacy))?legacy:ex.pool[(blockNum()-1+k+cycleNum()-1+shift)%ex.pool.length];
+  const n=nParts(ex),k=rk(ex,i),legacy=S.get(swKey(sess.id,k,pfx),null),base=(legacy&&ex.pool.includes(legacy))?legacy:ex.pool[(blockNum()-1+k+cycleNum()-1+(ex.fresh?vis+(sess.grp||0)*3:shift))%ex.pool.length]; /* fresh: a new finisher every visit, and a different one in each of the week's two upper (or lower) sessions */
   const bp=n>1?base.split(' + '):[base],row=[];
   for(let j=0;j<n;j++){let c=bp[j];if(used.has(c))c=nextFree(halfPool(ex,j),c,used);row.push(c);used.add(c)}
   out.push(row);
  });
  /* 2. your own swaps go on top, one half at a time — every other card stays exactly as it was */
- const ovs=[];sess.work.forEach((ex,i)=>{for(let j=0;j<out[i].length;j++){const ov=S.get(partKey(sess.id,i,j,pfx),null);if(ov&&halfPool(ex,j).includes(ov)){if(ov===out[i][j])pinned.add(i+'|'+j);else ovs.push([i,j,ov])}}});
+ const ovs=[];sess.work.forEach((ex,i)=>{for(let j=0;j<out[i].length;j++){const ov=ovGet(sess,i,j,pfx);if(ov&&(halfPool(ex,j).includes(ov)||kneeAlts(sess,i,j,pfx).includes(ov))){if(ov===out[i][j])pinned.add(i+'|'+j);else ovs.push([i,j,ov])}}});
  ovs.forEach(([i,j,ov])=>{
   if(used.has(ov)){ /* safety net: the name is held by another slot → that slot moves on, unless it is one of your swaps too */
    let hi=-1,hj=-1;out.forEach((r,x)=>r.forEach((nm,y)=>{if(nm===ov){hi=x;hj=y}}));
@@ -1641,52 +1828,73 @@ function sessPicks(sess,pfx){
  });
  /* 3. sore knee today: knee-heavy picks you didn't choose yourself give way to knee-friendly ones */
  if(kneeSore(pfx))out.forEach((row,i)=>row.forEach((nm,j)=>{
-  const subs=KNEE_SUB[nm];if(!subs||pinned.has(i+'|'+j))return;const alt=subs.find(x=>!used.has(x));
+  const subs=KNEE_SUB[nm];if(!subs||pinned.has(i+'|'+j))return;const alt=subs.find(x=>!used.has(x)&&(!sess.ath||ATHSET.has(x)));
   if(alt){used.delete(nm);row[j]=alt;used.add(alt)}}));
  /* 4. no med ball / slam ball at the gym: ball moves give way to ball-free ones (never a jump on a sore-knee day) */
  out.forEach((row,i)=>row.forEach((nm,j)=>{
   if(!noBall(nm)||pinned.has(i+'|'+j))return;const alt=(BALL_SUB[nm]||[]).find(x=>!used.has(x)&&!noBall(x)&&!(kneeSore(pfx)&&KNEE_SUB[x]));
   if(alt){used.delete(nm);row[j]=alt;used.add(alt)}}));
+ /* 5. the finisher never repeats gear the session already used (kettlebell, ropes, slam ball, carries, jumps), skips a slam ball
+    the gym lacks, and stays knee-friendly on a sore-knee day — unless you picked it yourself */
+ sess.work.forEach((ex,i)=>{
+  if(ex.t!=='cond'||!ex.fill)return;const cur=out[i][0],ok=finFree(sess,i,out,pfx);
+  if(ok(cur)&&(pinned.has(i+'|0')||!ex.fresh))return; /* your own pick stands, unless it would repeat gear */
+  let free=ex.pool.filter(n=>ok(n)&&(n===cur||!used.has(n)));if(!free.length)return;
+  if(ex.fresh){const lf=S.get(pfx+'lastfin'+(sess.lower?'L':'U'),null);if(lf&&lf.d<todayKey()&&free.length>1)free=free.filter(n=>n!==lf.n)} /* never the one you did last time */
+  /* fresh: rotate through what is allowed today, so two visits in a row never get the same one */
+  const alt=ex.fresh?free[(blockNum()-1+cycleNum()-1+vis+(sess.grp||0)*Math.floor(free.length/2))%free.length]:nextFree(free,ok(cur)?cur:free[free.length-1],new Set());
+  if(alt!==cur){used.delete(cur);out[i][0]=alt;used.add(alt)}});
  return out;
 }
 function chosenEx(sess,i,pfx){return sessPicks(sess,pfx)[i].join(' + ')}
-function freeOptions(sess,i,j,pfx){const picks=sessPicks(sess,pfx),cur=picks[i][j],taken=new Set(picks.flat());let o=halfPool(sess.work[i],j).filter(n=>n===cur||!taken.has(n));
+function freeOptions(sess,i,j,pfx){const picks=sessPicks(sess,pfx),cur=picks[i][j],taken=new Set(picks.flat()),hp=halfPool(sess.work[i],j);let o=hp.concat(kneeAlts(sess,i,j,pfx).filter(n=>!hp.includes(n))).filter(n=>n===cur||!taken.has(n));
  if(kneeSore(pfx)){o=o.filter(n=>n===cur||!KNEE_SUB[n]);if(!o.includes(cur))o.unshift(cur)} /* sore knee: the picker never offers the knee-heavy lift back */
  o=o.filter(n=>n===cur||!noBall(n)); /* no ball at the gym: never offered */
+ if(sess.work[i].t==='cond'&&sess.work[i].fill){const ok=finFree(sess,i,picks,pfx);o=o.filter(n=>n===cur||ok(n))} /* finisher: never gear the session already used */
  return o}
 function okToSwap(cur,pfx){if(CONDN.has(cur))return true;const o=setLog(cur,pfx);return !(o&&o.d===todayKey()&&o.sets.some(lg))||confirm('You’ve logged sets on '+cur+' today. Swap anyway? Those sets stay saved and come back if you swap back.')}
 function condReset(sid,i,pfx){const ex=sessOf(sid,pfx).work[i];if(ex&&ex.t==='cond'&&condDone(sid,pfx)){condSync('',pfx,sid,false,0);return true}return false}
-function swapPart(sid,i,j,val,pfx){if(!okToSwap(sessPicks(sessOf(sid,pfx),pfx)[i][j],pfx)){render();return}condReset(sid,i,pfx);S.set(partKey(sid,i,j,pfx),val);render();toast('Swapped to '+val)}
+function ivDrop(sid,i,pfx){if(IV&&IV.uid===(pfx||'me_')+sid+'_'+i)ivClear()} /* the card under a running finisher timer changed */
+function swapPart(sid,i,j,val,pfx){if(!okToSwap(sessPicks(sessOf(sid,pfx),pfx)[i][j],pfx)){render();return}ivDrop(sid,i,pfx);condReset(sid,i,pfx);ovSet(sid,i,j,val,pfx);render();toast('Swapped to '+val)}
 function shufflePart(sid,i,j,pfx){
  const sess=sessOf(sid,pfx),opts=freeOptions(sess,i,j,pfx),cur=sessPicks(sess,pfx)[i][j];
  if(opts.length<2){toast('No other option for this one');return}
  if(!okToSwap(cur,pfx))return;
- condReset(sid,i,pfx);const nx=opts[(opts.indexOf(cur)+1)%opts.length];S.set(partKey(sid,i,j,pfx),nx);render();toast('🔀 '+nx);
+ ivDrop(sid,i,pfx);condReset(sid,i,pfx);const nx=opts[(opts.indexOf(cur)+1)%opts.length];ovSet(sid,i,j,nx,pfx);render();toast('🔀 '+nx);
 }
 /* Skip an exercise for today (machine taken, niggle): it folds away and the counter moves on */
 function skipKey(pfx){return (pfx??P())+'skip'}
 function isSkipped(sid,i,pfx){const o=S.get(skipKey(pfx),null);return !!(o&&o.d===todayKey()&&o.k&&o.k[sid+'|'+i])}
-function toggleSkip(sid,i,pfx){let o=S.get(skipKey(pfx),null);if(!o||o.d!==todayKey())o={d:todayKey(),k:{}};const k=sid+'|'+i,uid=(pfx||'me_')+sid+'_'+i;if(o.k[k])delete o.k[k];else{o.k[k]=1;condReset(sid,i,pfx)}S.set(skipKey(pfx),o);openInfo.delete(uid);const c=el('ex_'+uid);if(c&&c.classList)c.classList.remove('open');render();toast(o.k[k]?'Skipped for today':'Back in')}
+function toggleSkip(sid,i,pfx){let o=S.get(skipKey(pfx),null);if(!o||o.d!==todayKey())o={d:todayKey(),k:{}};const k=sid+'|'+i,uid=(pfx||'me_')+sid+'_'+i;if(o.k[k])delete o.k[k];else{o.k[k]=1;ivDrop(sid,i,pfx);condReset(sid,i,pfx)}S.set(skipKey(pfx),o);openInfo.delete(uid);const c=el('ex_'+uid);if(c&&c.classList)c.classList.remove('open');render();toast(o.k[k]?'Skipped for today':'Back in')}
 /* Estimated session length (warm-up + work + rest + changeovers). The cardio block fills what is left of the hour. */
 function liftMin(sess,pfx){
- return memo('lift|'+(pfx??P())+'|'+sess.id,()=>{const plan=planFor(sess,pfx);let m=7;
+ return memo('lift|'+(pfx??P())+'|'+sess.id,()=>{const plan=planFor(sess,pfx);let m=7,uni=weakLeg(pfx)?2:0;
   sess.work.forEach((w,i)=>{
    if(w.t==='cond')return;
    if(w.t==='drill'){const mm=(chosenEx(sess,i,pfx).match(/(\d+)\s*min/)||[])[1];m+=mm?+mm:(w.n||1)+1;return}
-   const zt=w.z||w.t,z=zoneOf(zt,plan.t,w.pool[0]),sets=Math.max(1,Math.min(w.cap||9,z.sets)+plan.setAdj),work=w.t==='pwr'?15:zt==='main'?50:(zt==='ss'||zt==='iso'||zt==='core')?32:40,rest=(w.t==='main'&&sess.lower&&z.rsL)?z.rsL:z.rs;
-   m+=sets*((w.t==='ss'?2:1)*work+rest)/60+1});
+   const zt=w.z||w.t,z=zoneOf(zt,plan.t,w.pool[0]),sets=Math.max(1,Math.min(w.cap||9,z.sets)+plan.setAdj),work=w.t==='pwr'?15:zt==='main'?50:(zt==='ss'||zt==='iso'||zt==='core')?32:40,rest=((w.t==='main'||w.z==='main')&&sess.lower&&z.rsL)?z.rsL:z.rs;
+   m+=sets*((w.con?85:(w.t==='ss'?2:1)*work)+rest)/60+1; /* con: ~15 s explosive + 20 s changeover + 50 s heavy set */
+   if(uni)sessPicks(sess,pfx)[i].forEach(n=>{if(uni&&uniEq(n)){uni--;m+=(work+rest/(w.t==='ss'?2:1))/60}})}); /* the weaker leg's extra set (first two single-leg lifts) */
   return m});
 }
 function condMin(sess,i,pfx){
  const ex=sess.work[i];if(!ex||ex.t!=='cond')return 0;
  if(!ex.fill){const n=chosenEx(sess,i,pfx);return CMIN[n]||+((n.match(/(\d+)\s*min/)||[])[1])||20}
- return Math.max(6,Math.min(12,Math.floor(59-liftMin(sess,pfx))));
+ return Math.max(6,Math.min(ex.max||12,Math.floor(59-liftMin(sess,pfx))));
 }
 function estMin(sess,pfx){let m=liftMin(sess,pfx);sess.work.forEach((w,i)=>{if(w.t==='cond')m+=condMin(sess,i,pfx)+1});return Math.round(m)}
+/* The finisher: what to do in each interval, what to grab, and the ▶ timer that runs it */
+function finCard(sess,name,p,pfx,uid){
+ const f=FIN[name],iv=f&&!(p.easy&&!f.mv),run=!!(IV&&IV.uid===uid),n=iv?ivRounds(f,p.min):0; /* easy day: circuits keep their rounds at a gentle effort, machines get one steady countdown */
+ return `<div class="fin">${f&&f.mv&&f.mv.length>1?`<div class="finmv">${f.mv.map((m,i)=>`<span><b>${i+1}</b> ${esc(m)}</span>`).join('')}</div>`:''}
+  ${f&&f.d?`<div class="dim small">${esc(f.d[pfx==='her_'?1:0])}</div>`:''}
+  <div class="ivbox"><button class="btn2" onclick="${run?'ivStop()':`ivStart('${uid}','${sess.id}','${pfx}','${jsq(name)}',${p.min},${p.easy?1:0})`}">${run?'■ Stop timer':'▶ Start '+p.min+'-min timer'}</button>
+  <span class="small ivl" id="ivl_${uid}">${run?ivLine():iv?n+' rounds · a beep at every change':'Counts down · beeps at the end'}</span></div></div>`;
+}
 function exCard(sess,ex,i,pfx){
  const plan=planFor(sess,pfx),chosen=chosenEx(sess,i,pfx);
  const parts=(ex.t==='ss'&&chosen.includes(' + '))?chosen.split(' + '):[chosen];
- const paired=parts.length>1,straight=paired&&cfg().ssMode==='straight';
+ const paired=parts.length>1,straight=paired&&cfg().ssMode==='straight'&&!ex.con; /* a power + strength pair is always done back-to-back — that is the point of it */
  const tagTxt=ex.tag||{main:'Main lift',acc:'Accessory',iso:'Isolation',core:'Abs · Core',pwr:'⚡ Power',cond:'🫀 Cardio',drill:ex.n>1?'⚡ Drill':'Mobility'}[ex.t]||(paired?(straight?'Straight sets':'Paired set'):'');
  const skipped=isSkipped(sess.id,i,pfx);
  const pink=pfx==='her_'&&prof!=='her',uid=(pfx||'me_')+sess.id+'_'+i;
@@ -1694,14 +1902,14 @@ function exCard(sess,ex,i,pfx){
  const blocks=parts.map((pt,pi)=>{
   const p=presc(pt,ex,sess,pfx,plan);if(p.stamp)PRESC[pfx+pt]=p.stamp;
   const nm=jsq(pt),o=setLog(pt,pfx),cur=(o&&o.d===todayKey())?o.sets:[];
-  const rest=!paired?p.rest:straight?75:(pi===parts.length-1?p.rest:0);
+  const rest=!paired?p.rest:straight?(ex.z==='main'&&p.kind==='load'?p.rest:75):(pi===parts.length-1?p.rest:0);
   const {rows,note}=rowTargets(p,cur),u=unitFor(pt),label=paired?pt:chosen;
   let head;
   if(p.kind==='load')head=`${p.uni?p.sets-1:p.sets} × ${p.tr}${p.uni?' + '+p.uni:''} @ ${kg(p.w)} ${u}`;
   else if(p.kind==='as')head=`${p.sets} × ${p.tr} · ${kg(p.w)} kg help`;
   else if(p.kind==='bw')head=p.first?`${p.sets} sets · max clean reps`:`${p.sets} × ${p.tr}${p.ctl?' slow reps':''}${p.w?' +'+kg(p.w)+' kg':''}`;
   else if(p.kind==='t')head=`${p.sets} × ${p.tr} s${p.w?' @ '+kg(p.w)+' kg/hand':''}`;
-  else if(p.kind==='pwr')head=`${p.sets} × ${p.lo}–${p.hi} explosive`;
+  else if(p.kind==='pwr')head=`${p.sets} sets · explosive`;
   else if(p.kind==='cond')head=`${p.min} min`;
   else head=ex.n>1?`${ex.n} rounds`:'1 block';
   const hz=p.kind==='cond'?hrZones(pfx):null;
@@ -1710,14 +1918,14 @@ function exCard(sess,ex,i,pfx){
   const ww=whyWeight(p,pfx);if(ww)infoW+=`<p><b>${paired?esc(pt)+' — w':'W'}hy this ${p.kind==='load'?'weight':'target'}:</b> ${ww}</p>`;
   const rec=lastRecord(pt,pfx),pr=S.get('pr_'+pfx+slug(pt),null);
   const extras=[];
-  if(p.kind==='load'&&ex.t==='main'&&p.w>=4*p.step)extras.push('Warm-up: '+kg(rTo(p.w*.5,p.step))+'×8 → '+kg(rTo(p.w*.7,p.step))+'×5 → '+kg(rTo(p.w*.85,p.step))+'×3');
+  if(p.kind==='load'&&(ex.t==='main'||ex.z==='main')&&p.w>=4*p.step)extras.push('Warm-up: '+kg(rTo(p.w*.5,p.step))+'×8 → '+kg(rTo(p.w*.7,p.step))+'×5 → '+kg(rTo(p.w*.85,p.step))+'×3');
   if(p.kind==='load'){const pl=platesTxt(pt,p.w);if(pl)extras.push(pl)}
   if(rec&&p.kind!=='drill'&&p.kind!=='cond'&&p.kind!=='pwr'&&p.kind!=='load')extras.push('Last ('+fmtD(rec.d)+'): '+rec.sets.filter(lg).map(s=>(s.w?kg(s.w):'bw')+'×'+(s.r||'✓')).join(' · '));
   if(pr&&pr.w&&p.kind==='load'&&pr.d===todayKey()&&pr.was!=null)extras.push('<b style="color:var(--grn)">🏆 New best today: '+pr.w+' kg × '+pr.r+'</b>');
   const rowsHTML=rows.map((rw,si)=>{
    const s=p.kind==='cond'?{ok:condDone(sess.id,pfx)}:(cur[si]||{});
-   if(p.kind==='drill'||p.kind==='cond')return `<div class="setrow drill${s.ok?' done':''}" data-x="${esc(label)}" data-si="${si}"${p.kind==='cond'?` data-cmin="${p.min}"`:''}><span class="sn">${p.kind==='cond'?'🫀':si+1}</span><span class="dl">${p.kind==='cond'?'Done — logs '+p.min+' min of cardio':ex.n>1?'Round '+(si+1):'Done'}</span>
-    <button class="tick${s.ok?' on':''}" aria-label="Done" onclick="tickSet(this,'${nm}',${si},'${pfx}','${sess.id}',0)">✓</button></div>`;
+   if(p.kind==='drill'||p.kind==='cond'||p.kind==='pwr')return `<div class="setrow drill${s.ok?' done':''}" data-x="${esc(label)}" data-si="${si}"${p.kind==='cond'?` data-cmin="${p.min}"`:''}><span class="sn">${p.kind==='cond'?'🫀':si+1}</span><span class="dl">${p.kind==='cond'?(s.ok?'Done — '+((condEntry(sess.id,pfx)||{}).min||p.min)+' min of cardio logged':'Done — logs '+p.min+' min of cardio'):p.kind==='pwr'?'Fast and crisp':ex.n>1?'Round '+(si+1):'Done'}</span>
+    <button class="tick${s.ok?' on':''}" aria-label="Done" onclick="tickSet(this,'${nm}',${si},'${pfx}','${sess.id}',${p.kind==='pwr'?rest:0})">✓</button></div>`;
    const wv=rw.w===''||rw.w==null?'':kg(rw.w);
    return `<div class="setrow${s.ok?' done':''}" data-x="${esc(label)}" data-si="${si}" data-u="${u}"><span class="sn">${p.uni&&si===p.sets-1?p.uni:si+1}</span>
    <input type="number" inputmode="decimal" placeholder="${wv||u}" data-v="${wv}" value="${esc(s.w||'')}" oninput="saveSet('${nm}',${si},'w',this.value,'${pfx}','${sess.id}')">
@@ -1726,14 +1934,14 @@ function exCard(sess,ex,i,pfx){
   }).join('');
   const ctx=prescCtx(p,pfx);
   return `${paired?`<div class="part"><span class="pl">${'AB'[pi]}</span><span class="pn">${esc(pt)}</span>${halfPool(ex,pi).length>1?`<button class="iconbtn sm" aria-label="Swap exercise ${'AB'[pi]} only" onclick="shufflePart('${sess.id}',${i},${pi},'${pfx}')">🔀</button>`:''}<button class="linkbtn" onclick="howTo('${nm}')">▶ form</button></div>`:''}
-  <div class="presc"><div class="pl1"><b>${head}</b>${p.kind==='load'?`<div class="stp"><button aria-label="Lighter" onclick="adjW(this,'${nm}','${pfx}',-1)">−</button><button aria-label="Heavier" onclick="adjW(this,'${nm}','${pfx}',1)">+</button></div>`:''}</div>${ctx?`<div class="ctx">${ctx}</div>`:''}<span>${sub}</span></div>
+  <div class="presc"><div class="pl1"><b>${head}</b>${p.kind==='load'?`<div class="stp"><button aria-label="Lighter" onclick="adjW(this,'${nm}','${pfx}',-1)">−</button><button aria-label="Heavier" onclick="adjW(this,'${nm}','${pfx}',1)">+</button></div>`:''}</div>${ctx?`<div class="ctx">${ctx}</div>`:''}<span>${sub}</span></div>${p.kind==='cond'?finCard(sess,pt,p,pfx,uid):''}
   ${extras.length?`<div class="last">${extras.join('<br>')}</div>`:''}
-  <div class="sets" data-kind="${p.kind}" data-x="${esc(pt)}" data-w="${p.kind==='load'?kg(p.w):''}"${p.adj?` data-ov="${kg(p.w)}"`:''} data-step="${p.step}" data-tr="${p.tr||0}" data-rir="${p.rir??2}" data-lo="${p.lo}">${p.kind==='drill'||p.kind==='cond'?'':`<div class="sethd"><span>Set</span><span>${u}</span><span>${p.sec?'sec':'reps'}</span><span>Done</span></div>`}${rowsHTML}<div class="adj">${note}</div></div>`;
+  <div class="sets" data-kind="${p.kind}" data-x="${esc(pt)}" data-w="${p.kind==='load'?kg(p.w):''}"${p.adj?` data-ov="${kg(p.w)}"`:''} data-step="${p.step}" data-tr="${p.tr||0}" data-rir="${p.rir??2}" data-lo="${p.lo}">${p.kind==='drill'||p.kind==='cond'||p.kind==='pwr'?'':`<div class="sethd"><span>Set</span><span>${u}</span><span>${p.sec?'sec':'reps'}</span><span>Done</span></div>`}${rowsHTML}<div class="adj">${note}</div></div>`;
  }).join('');
  const mus=Object.keys(Array.isArray(ex.m)?Object.assign({},...ex.m):(ex.m||{})).join(' · ');
  return `<div class="ex${skipped?' complete':''}" id="ex_${uid}"${skipped?' data-skip="1"':''}${pink?' style="border-color:#5b2a46"':''}>
   <div class="exhd"><div style="min-width:0">
-   <span class="tag ${ex.t}">${tagTxt}</span>${pink?' <span class="tag" style="background:#3a2030;color:var(--pink)">Clare</span>':''}
+   <span class="tag ${ex.con?'pwr':ex.t}">${tagTxt}</span>${pink?' <span class="tag" style="background:#3a2030;color:var(--pink)">Clare</span>':''}
    <div class="name">${esc(chosen)}</div><span class="exnotes" data-parts="${esc(JSON.stringify(parts))}" data-p="${pfx}">${parts.map(pt=>noteGet(pt,pfx)).filter(Boolean).map(n=>`<span class="exnote">📝 ${esc(n)}</span>`).join(' ')}</span>${skipped?`<div class="donesum skp" onclick="toggleSkip('${sess.id}',${i},'${pfx}')">⏭ Skipped today · tap to bring back</div>`:`<div class="donesum" onclick="this.closest('.ex').classList.toggle('open')"><span class="ds1">✓ Done · tap to see sets</span><span class="ds2">▴ fold up</span></div>`}</div>
    <div class="exbtns">${!paired&&ex.pool.length>1?`<button class="iconbtn" aria-label="Swap exercise" onclick="shufflePart('${sess.id}',${i},0,'${pfx}')">🔀</button>`:''}<button class="iconbtn" aria-label="How and why" onclick="toggleInfo('${uid}')">ⓘ</button></div></div>
   <div class="info${openInfo.has(uid)?'':' hide'}" id="info_${uid}">
@@ -1746,7 +1954,7 @@ function exCard(sess,ex,i,pfx){
 }
 function togPartner(sess){
  const tog=prof==='me'&&S.get('tog',false);
- return tog?(SESSIONS_HER.find(s=>s.id===PAIR[sess.id])||((sess.id==='fbA'||sess.id==='fbB')?sess:null)):null;
+ return tog?(herList().find(s=>s.id===PAIR[sess.id])||((sess.id==='fbA'||sess.id==='fbB')?sess:null)):null;
 }
 function sessView(sess){
  const pfx=P(),plan=planFor(sess,pfx),herS=togPartner(sess),doneT=hasHist(sess.id,pfx,todayKey()),dt=DAYTYPE[plan.t];
@@ -2003,17 +2211,17 @@ function progCard(){
  <details style="margin-top:8px"><summary class="small dim">Or pick the date you started</summary>
   <input type="date" id="pgD" value="${c.start}"><button class="btn2" style="width:100%;margin-top:8px" onclick="setProgStart(el('pgD').value)">Use this start date</button></details>
  <p class="dim small" style="margin-top:6px">Weeks 1–4 Foundation · 5–8 Strength · 9–12 Definition, then a new cycle with fresh exercises. Your logged weights carry over whichever week you pick.</p>
- ${prof==='her'?'':styleChips()}</div>`;
+ ${styleChips()}</div>`;
 }
-/* Brian's training style: Muscle (hypertrophy) or Athletic — same split, same days, same weights carried over */
+/* Training style, one per person: Muscle (hypertrophy) or Athletic — same split, same days, same weights carried over */
 const STYLES={hyp:['💪 Muscle','Classic muscle building: more sets per muscle, machines and cables in the stretch.'],
- ath:['⚡ Athletic','Power first (jumps, throws, swings), then a heavy lift, one-arm and one-leg work, carries and rotation — muscle built the athletic way. Every exercise is an athletic one. Small-gym friendly.']};
-function styleChips(){const st=brianStyle();
- return `<label style="margin-top:10px">Training style</label>${Object.keys(STYLES).map(k=>`<span class="chip ${st===k?'on':''}" onclick="setStyle('${k}')">${STYLES[k][0]}</span>`).join('')}
+ ath:['⚡ Athletic','Explosive move + heavy lift, one-arm and one-leg strength, push-ups, pull-ups, dips, carries, then a timed finisher that changes every visit. No weight machines.']};
+function styleChips(){const st=styleOf(P());
+ return `<label style="margin-top:10px">Training style — ${WHO()}</label>${Object.keys(STYLES).map(k=>`<span class="chip ${st===k?'on':''}" onclick="setStyle('${k}')">${STYLES[k][0]}</span>`).join('')}
  <p class="dim small">${STYLES[st][1]} Switch any time: same days and split, and your weights carry over.</p>`}
-function setStyle(v){if(prof==='her'||brianStyle()===v)return;
- const tk=todayKey(),busy=ROT.find(id=>actCount(id,'')>0&&!hasHist(id,'',tk));if(busy){toast('Finish or save today’s session first, then switch');return}
-const c=cfg();c.style=v;S.set('cfg',c);MEMO={};render();toast(v==='ath'?'⚡ Athletic sessions from your next workout':'💪 Muscle sessions back')}
+function setStyle(v){const pfx=P();if(styleOf(pfx)===v)return;
+ const tk=todayKey(),busy=myRot().find(id=>actCount(id,pfx)>0&&!hasHist(id,pfx,tk));if(busy){toast('Finish or save today’s session first, then switch');return}
+ if(IV)ivClear();const c=cfg();c[pfx==='her_'?'styleHer':'style']=v;S.set('cfg',c);MEMO={};render();toast(v==='ath'?'⚡ Athletic sessions from your next workout':'💪 Muscle sessions back')}
 let offDraft={type:'holiday',who:'both',gym:true,from:'',to:''};
 function setDraft(k,v){offDraft[k]=v;render()}
 function addOff(){
@@ -2105,7 +2313,14 @@ function tTick(){
  const f=el('timerFill');if(f)f.style.width=Math.max(0,Math.min(100,100*left/tTot))+'%';
  if(left<=0){clearInterval(tInt);el('timerBox').textContent='GO';el('timer').classList.add('go');beep();tHide=setTimeout(()=>el('timer').classList.add('hide'),3500)}
 }
-function startTimer(sec){clearInterval(tInt);clearTimeout(tHide);el('timer').classList.remove('hide','go');tTot=Math.max(1,sec);tEnd=Date.now()+sec*1000;tTick();tInt=setInterval(tTick,250)}
+function startTimer(sec){if(IV)return; /* the finisher's interval timer owns the pill while it runs */
+ clearInterval(tInt);clearTimeout(tHide);el('timer').classList.remove('hide','go');tTot=Math.max(1,sec);tEnd=Date.now()+sec*1000;tTick();tInt=setInterval(tTick,250)}
+function timerSkip(){if(IV)ivStop();else stopTimer()}
+/* short tones for the interval timer: two rising = go, one low = easy */
+function tone(fs){
+ if(!soundOn())return;
+ try{unlockAudio();const c=aCtx;if(c)fs.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=f;g.gain.setValueAtTime(.3,c.currentTime+i*.17);o.start(c.currentTime+i*.17);o.stop(c.currentTime+i*.17+.14)})}catch(e){}
+}
 function addTime(s){const left=Math.max(0,tEnd-Date.now()),tot=tTot;startTimer(Math.round(left/1000)+s);tTot=tot+s}
 function stopTimer(){clearInterval(tInt);clearTimeout(tHide);const t=el('timer');if(t)t.classList.add('hide')}
 function beep(){
@@ -2153,7 +2368,9 @@ function render(){
  if(inS){sb.innerHTML=sessBarHTML(inS);sb.classList.remove('hide');updSessBar();holdWake()}else{sb.classList.add('hide');releaseWake()}
 }
 setInterval(()=>{try{if(openSession)updSessBar()}catch(e){}},20000);
+try{ivResume()}catch(e){}
 render();
+try{if(IV)ivTick()}catch(e){}
 </script>
 </body>
 </html>
